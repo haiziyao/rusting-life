@@ -95,18 +95,19 @@ html[data-palette="latte"] {
 }
 
 html {
-  scroll-behavior: smooth;
-  background: var(--ctp-stage-bg);
+  height: 100%;
+  background: var(--ctp-base);
+  overflow: hidden;
 }
 
 body {
   margin: 0;
   padding: 0;
-  min-height: 100vh;
-  background-color: var(--ctp-stage-bg);
-  background-image:
-    radial-gradient(ellipse 68% 45% at 18% 0%, var(--ctp-stage-glow-1), transparent 70%),
-    radial-gradient(ellipse 52% 40% at 88% 12%, var(--ctp-stage-glow-2), transparent 68%);
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--ctp-base);
   color: var(--ctp-text);
   font-family: var(--font-mono);
   font-size: 14px;
@@ -131,40 +132,42 @@ a:hover {
 }
 
 /* ==========================================================================
-   Desktop Stage & Ghostty Terminal Window
+   Full-Viewport Ghostty Terminal Window (100vw x 100dvh)
    ========================================================================== */
 
 .desktop-stage {
-  min-height: 100vh;
-  padding: 16px;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
   display: flex;
-  justify-content: center;
-  align-items: flex-start;
+  overflow: hidden;
 }
 
 .ghostty-win {
-  width: min(1440px, 100%);
-  min-height: calc(100vh - 32px);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   background: var(--ctp-base);
-  border: 1px solid var(--ctp-surface1);
-  border-radius: 12px;
-  box-shadow: var(--ctp-win-shadow);
-  overflow: clip;
-  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  transition: background-color 0.2s ease;
 }
 
-/* Ghostty macOS Transparent Titlebar (sticky like real macOS window chrome) */
+/* Ghostty macOS Transparent Titlebar (fixed at top of viewport) */
 .ghostty-titlebar {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 25;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 16px;
+  padding: 9px 16px;
   background: var(--ctp-base);
   border-bottom: 1px solid var(--ctp-surface0);
   user-select: none;
@@ -268,12 +271,14 @@ html[data-split="closed"] .tb-swap-btn {
    ========================================================================== */
 
 .ghostty-workspace {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: row;
   align-items: stretch;
   position: relative;
-  min-width: 0;
+  overflow: hidden;
 }
 
 html[data-side="left"] .ghostty-workspace {
@@ -283,6 +288,7 @@ html[data-side="left"] .ghostty-workspace {
 .ghostty-pane {
   position: relative;
   min-width: 0;
+  min-height: 0;
   outline: none;
 }
 
@@ -290,21 +296,48 @@ html[data-side="left"] .ghostty-workspace {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  background: var(--ctp-base);
+}
+
+.pane-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  outline: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ctp-surface2) transparent;
 }
 
 .pane-main-inner {
   width: 100%;
-  max-width: 920px;
+  max-width: 960px;
   margin: 0 auto;
-  padding: 18px 34px 24px;
-  flex: 1;
+  padding: 20px 36px 28px;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
 }
 
 html[data-split="open"] .pane-main-inner {
-  max-width: 900px;
-  padding: 18px 32px 24px;
+  max-width: 920px;
+  padding: 20px 32px 28px;
+}
+
+.pane-cli-dock {
+  flex: 0 0 auto;
+  background: var(--ctp-base);
+  border-top: 1px solid var(--ctp-surface0);
+  position: relative;
+  z-index: 8;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.pane-cli-dock:focus-within {
+  border-top-color: var(--ctp-surface1);
 }
 
 /* Ghostty unfocused-split-opacity = 0.85 simulation on desktop split */
@@ -371,18 +404,18 @@ html[data-split="open"] .ghostty-divider {
   display: block;
 }
 
-/* Yazi Split Pane (Desktop sticky sidebar flush beneath sticky titlebar) */
+/* Yazi Split Pane (Full-height independent scrolling pane beneath titlebar) */
 .pane-yazi {
   display: none;
   flex: 0 0 var(--yazi-width, 316px);
   width: var(--yazi-width, 316px);
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
   background: var(--ctp-mantle);
   flex-direction: column;
-  position: sticky;
-  top: 47px;
-  height: calc(100vh - 47px);
-  max-height: calc(100vh - 47px);
-  align-self: flex-start;
+  position: relative;
+  align-self: stretch;
   overflow: hidden;
 }
 
@@ -475,23 +508,27 @@ html[data-split="open"] .pane-yazi {
   scrollbar-color: var(--ctp-surface2) transparent;
 }
 
+.pane-scroll::-webkit-scrollbar,
 .yazi-body::-webkit-scrollbar,
 .cli-history::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
+.pane-scroll::-webkit-scrollbar-track,
 .yazi-body::-webkit-scrollbar-track,
 .cli-history::-webkit-scrollbar-track {
   background: transparent;
 }
 
+.pane-scroll::-webkit-scrollbar-thumb,
 .yazi-body::-webkit-scrollbar-thumb,
 .cli-history::-webkit-scrollbar-thumb {
   background: var(--ctp-surface1);
   border-radius: 999px;
 }
 
+.pane-scroll::-webkit-scrollbar-thumb:hover,
 .yazi-body::-webkit-scrollbar-thumb:hover,
 .cli-history::-webkit-scrollbar-thumb:hover {
   background: var(--ctp-surface2);
@@ -1149,7 +1186,7 @@ html[data-split="open"] .pane-yazi {
 .post-content h2,
 .post-content h3,
 .post-content h4 {
-  scroll-margin-top: 68px;
+  scroll-margin-top: 20px;
   line-height: 1.38;
   font-weight: 800;
   position: relative;
@@ -1417,21 +1454,27 @@ html[data-palette="latte"] .post-content tr:nth-child(even) td {
 }
 
 /* ==========================================================================
-   Bottom Starship Catppuccin-Powerline CLI (Fixed Scrollable Output Viewport)
+   Bottom Docked Starship Catppuccin-Powerline CLI (Fixed Scrollable Output Viewport)
    ========================================================================== */
 
 .starship-zone {
-  margin-top: 28px;
-  padding-top: 16px;
-  border-top: 1px solid var(--ctp-surface0);
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 10px 36px 12px;
 }
 
-/* Scrollable fixed-max-height history viewport: never expands page infinitely */
+html[data-split="open"] .starship-zone {
+  max-width: 920px;
+  padding: 10px 32px 12px;
+}
+
+/* Scrollable fixed-max-height history viewport: never expands outer layout */
 .cli-history {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: 240px;
+  max-height: min(220px, 32dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -1442,8 +1485,8 @@ html[data-palette="latte"] .post-content tr:nth-child(even) td {
   background: var(--ctp-mantle);
   border: 1px solid var(--ctp-surface0);
   border-radius: 8px;
-  padding: 11px 14px;
-  margin-bottom: 14px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
 }
 
 .cli-entry {
@@ -1678,8 +1721,8 @@ html[data-palette="latte"] .post-content tr:nth-child(even) td {
 }
 
 .ghostty-foot {
-  margin-top: 16px;
-  padding-top: 10px;
+  margin-top: 28px;
+  padding-top: 12px;
   border-top: 1px solid var(--ctp-surface0);
   display: flex;
   justify-content: space-between;
@@ -1702,16 +1745,12 @@ html[data-palette="latte"] .post-content tr:nth-child(even) td {
    ========================================================================== */
 
 @media (max-width: 1023px) {
-  .desktop-stage {
-    padding: 8px;
-  }
-
-  .ghostty-win {
-    min-height: calc(100vh - 16px);
-  }
-
   .pane-main-inner {
     padding: 14px 18px 20px;
+  }
+
+  .starship-zone {
+    padding: 8px 18px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
   .titlebar-badge,
@@ -1744,7 +1783,8 @@ html[data-palette="latte"] .post-content tr:nth-child(even) td {
     right: 0;
     left: auto;
     height: 100vh;
-    max-height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
     width: min(86vw, 340px) !important;
     z-index: 50;
     border-left: 1px solid var(--ctp-surface1);
@@ -1779,8 +1819,57 @@ html[data-palette="latte"] .post-content tr:nth-child(even) td {
 }
 
 @media (max-width: 560px) {
+  .ghostty-titlebar {
+    padding: 8px 12px;
+  }
+
   .win-title {
     display: none;
+  }
+
+  .pane-main-inner {
+    padding: 12px 14px 18px;
+  }
+
+  .starship-zone {
+    padding: 7px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .cli-history {
+    max-height: min(160px, 28dvh);
+  }
+
+  .sp-bar {
+    min-height: 20px;
+    line-height: 20px;
+    font-size: 11px;
+    margin-bottom: 4px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .sp-cap-l,
+  .sp-cap-r {
+    width: 9px;
+    height: 20px;
+  }
+
+  .sp-arrow {
+    border-top-width: 10px;
+    border-bottom-width: 10px;
+    border-left-width: 7px;
+  }
+
+  .sp-seg {
+    padding: 0 7px 0 6px;
+  }
+
+  .sp-peach {
+    display: inline-block;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: top;
   }
 
   .sp-seg.sp-green,

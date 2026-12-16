@@ -112,35 +112,52 @@
 
     <!-- Ghostty Split Workspace: Main Content Pane + Divider + Yazi Pane -->
     <div class="ghostty-workspace" id="ghostty-workspace">
-      <!-- Primary Reading + CLI Pane -->
-      <div class="ghostty-pane pane-main" id="pane-main" tabindex="-1">
-        <div class="pane-main-inner">
-          <a class="ascii-link" href="{{ get_url(path='/') }}" aria-label="{{ config.title }} home">
-            <pre class="ascii-art" aria-hidden="true">                _   _                   _ _  __
+      <!-- Primary Reading + Docked CLI Pane -->
+      <div class="ghostty-pane pane-main" id="pane-main">
+        <div class="pane-scroll" id="pane-scroll" tabindex="-1">
+          <div class="pane-main-inner">
+            <a class="ascii-link" href="{{ get_url(path='/') }}" aria-label="{{ config.title }} home">
+              <pre class="ascii-art" aria-hidden="true">                _   _                   _ _  __
  _ __ _   _ ___| |_(_)_ __   __ _      | (_)/ _| ___
 | '__| | | / __| __| | '_ \ / _` |_____| | | |_ / _ \
 | |  | |_| \__ \ |_| | | | | (_| |_____| | |  _|  __/
 |_|   \__,_|___/\__|_|_| |_|\__, |     |_|_|_|  \___|
                             |___/</pre>
-          </a>
+            </a>
 
-          {% set nav_active = "" %}
-          <nav class="term-nav" aria-label="主导航">
-            <a class="nav-link {% block nav_home %}{% endblock nav_home %}" href="{{ get_url(path='/') }}">[home]</a>
-            <a class="nav-link {% block nav_blogs %}{% endblock nav_blogs %}" href="{{ get_url(path='blogs/', trailing_slash=true) }}">[blogs]</a>
-            <a class="nav-link {% block nav_tags %}{% endblock nav_tags %}" href="{{ get_url(path='tags/', trailing_slash=true) }}">[tags]</a>
-            <span class="nav-meta">
-              <span class="nav-hint"><code>y</code> 分屏</span>
-              <span class="nav-sep">·</span>
-              <span class="nav-hint"><code>/</code> 命令行</span>
-            </span>
-          </nav>
+            {% set nav_active = "" %}
+            <nav class="term-nav" aria-label="主导航">
+              <a class="nav-link {% block nav_home %}{% endblock nav_home %}" href="{{ get_url(path='/') }}">[home]</a>
+              <a class="nav-link {% block nav_blogs %}{% endblock nav_blogs %}" href="{{ get_url(path='blogs/', trailing_slash=true) }}">[blogs]</a>
+              <a class="nav-link {% block nav_tags %}{% endblock nav_tags %}" href="{{ get_url(path='tags/', trailing_slash=true) }}">[tags]</a>
+              <span class="nav-meta">
+                <span class="nav-hint"><code>y</code> 分屏</span>
+                <span class="nav-sep">·</span>
+                <span class="nav-hint"><code>Tab</code> 补全</span>
+                <span class="nav-sep">·</span>
+                <span class="nav-hint"><code>/</code> 聚焦</span>
+              </span>
+            </nav>
 
-          <main class="page-root" id="page-root">
-            {% block content %}{% endblock content %}
-          </main>
+            <main class="page-root" id="page-root">
+              {% block content %}{% endblock content %}
+            </main>
 
-          <!-- Bottom Starship Catppuccin-Powerline CLI (Fixed Scrollable History + Clean Reset Per Page) -->
+            <footer class="ghostty-foot">
+              <span>
+                <a href="{{ get_url(path='rss.xml') }}">rss.xml</a>
+                ·
+                <a href="{{ get_url(path='atom.xml') }}">atom.xml</a>
+                ·
+                <a href="{{ config.extra.repo_url }}" target="_blank" rel="noreferrer">source</a>
+              </span>
+              <span>ghostty · starship · yazi · zola</span>
+            </footer>
+          </div>
+        </div>
+
+        <!-- Bottom Docked Starship Catppuccin-Powerline CLI (Fixed Scrollable History + Clean Reset Per Page) -->
+        <div class="pane-cli-dock" id="pane-cli-dock">
           <section class="starship-zone" id="starship-zone" aria-label="交互命令行">
             <div class="cli-history" id="cli-history" role="log" aria-live="polite"></div>
 
@@ -169,34 +186,24 @@
               <span class="sp-dur" id="sp-dur"></span>
             </div>
 
-            <div class="sp-input-row" id="sp-input-row">
+            <div class="sp-input-row is-focused" id="sp-input-row">
               <span class="sp-char" id="sp-char">❯</span>
               <span class="ghostty-block-cursor" aria-hidden="true"></span>
               <input
                 class="sp-input"
                 id="cli-input"
                 type="text"
+                autofocus
                 autocomplete="off"
                 autocorrect="off"
                 autocapitalize="off"
                 spellcheck="false"
                 aria-label="终端命令输入框"
-                placeholder="grep rust · ls · cd blogs · y · swap · theme · help（按 / 聚焦，Tab 补全）"
+                placeholder="直接输入命令: grep rust · ls · cd blogs · y · swap · theme · help（Tab 补全）"
               />
             </div>
             <div class="cli-suggest" id="cli-suggest" aria-live="polite"></div>
           </section>
-
-          <footer class="ghostty-foot">
-            <span>
-              <a href="{{ get_url(path='rss.xml') }}">rss.xml</a>
-              ·
-              <a href="{{ get_url(path='atom.xml') }}">atom.xml</a>
-              ·
-              <a href="{{ config.extra.repo_url }}" target="_blank" rel="noreferrer">source</a>
-            </span>
-            <span>ghostty · starship · yazi · zola</span>
-          </footer>
         </div>
       </div>
 

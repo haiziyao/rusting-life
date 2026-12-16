@@ -4,7 +4,9 @@
   const root = document.documentElement;
   const win = document.getElementById('ghostty-win');
   const paneMain = document.getElementById('pane-main');
+  const paneScroll = document.getElementById('pane-scroll');
   const paneYazi = document.getElementById('pane-yazi');
+  const yaziBody = paneYazi ? paneYazi.querySelector('.yazi-body') : null;
   const divider = document.getElementById('ghostty-divider');
   const backdrop = document.getElementById('yazi-backdrop');
 
@@ -62,6 +64,43 @@
     if (!el) return false;
     const tag = el.tagName;
     return tag === 'INPUT' || tag === 'TEXTAREA' || el.isContentEditable;
+  }
+
+  function hasTextSelection() {
+    const sel = window.getSelection();
+    return Boolean(sel && sel.toString().length > 0);
+  }
+
+  function isInteractiveFocus(el) {
+    if (!el || el === document.body || el === document.documentElement) return false;
+    if (el === paneMain || el === paneScroll || el === paneYazi) return false;
+    if (isTypingTarget(el)) return true;
+    const tag = el.tagName;
+    if (tag === 'A' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'SUMMARY') return true;
+    const role = el.getAttribute && el.getAttribute('role');
+    return role === 'button' || role === 'link' || role === 'menuitem';
+  }
+
+  function focusCli() {
+    if (!cliInput) return;
+    try {
+      cliInput.focus({ preventScroll: true });
+    } catch (_) {
+      cliInput.focus();
+    }
+    if (spInputRow) spInputRow.classList.add('is-focused');
+    if (win) win.dataset.focus = 'main';
+  }
+
+  function keepInScrollView(container, el) {
+    if (!container || !el) return;
+    const cRect = container.getBoundingClientRect();
+    const eRect = el.getBoundingClientRect();
+    if (eRect.top < cRect.top + 8) {
+      container.scrollTop += eRect.top - cRect.top - 8;
+    } else if (eRect.bottom > cRect.bottom - 8) {
+      container.scrollTop += eRect.bottom - cRect.bottom + 8;
+    }
   }
 
   /* ========================================================================
@@ -216,7 +255,7 @@
   });
 
   /* ========================================================================
-     3. Markdown TOC Scroll-Spy & Reading Progress (Article Pages)
+     3. Markdown TOC Scroll-Spy & Reading Progress (Independent Main Scroller)
      ======================================================================== */
 
   function initTocScrollSpy() {
@@ -224,7 +263,7 @@
     const postContent = document.getElementById('post-content');
     const progressEl = document.getElementById('toc-progress');
     const progressFill = document.getElementById('toc-progress-fill');
-    if (!tocNav || !postContent) return;
+    if (!tocNav || !postContent || !paneScroll) return;
 
     const links = Array.from(tocNav.querySelectorAll('.toc-link[data-toc-id]'));
     const headings = links
@@ -237,33 +276,49 @@
 
     if (!headings.length) return;
 
+    function scrollToHeading(target, behavior = 'smooth') {
+      if (!target || !paneScroll) return;
+      const containerRect = paneScroll.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const top = Math.max(0, paneScroll.scrollTop + (targetRect.top - containerRect.top) - 20);
+      paneScroll.scrollTo({ top, behavior });
+    }
+
     function setActive(id) {
       links.forEach((l) => {
         const active = l.dataset.tocId === id;
         l.classList.toggle('is-active', active);
         if (active) {
-          l.scrollIntoView({ block: 'nearest' });
+          keepInScrollView(yaziBody, l);
         }
       });
     }
 
     function updateOnScroll() {
-      const scrollY = window.scrollY;
-      const rect = postContent.getBoundingClientRect();
-      const docTop = rect.top + scrollY;
-      const total = Math.max(1, postContent.offsetHeight - window.innerHeight * 0.65);
-      const pct = Math.max(0, Math.min(100, Math.round(((scrollY - docTop + 120) / total) * 100)));
+      const scrollTop = paneScroll.scrollTop;
+      const scrollable = paneScroll.scrollHeight - paneScroll.clientHeight;
+      const pct =
+        scrollable <= 2
+          ? 100
+          : Math.max(0, Math.min(100, Math.round((scrollTop / scrollable) * 100)));
 
       if (progressEl) progressEl.textContent = pct + '%';
       if (progressFill) progressFill.style.width = pct + '%';
 
+      const containerRect = paneScroll.getBoundingClientRect();
+      const threshold = containerRect.top + 72;
       let activeId = headings[0].id;
-      const offset = 110;
       for (const h of headings) {
-        if (h.el.getBoundingClientRect().top <= offset) {
+        if (h.el.getBoundingClientRect().top <= threshold) {
           activeId = h.id;
         } else {
           break;
+        }
+      }
+      if (scrollable > 2 && scrollTop >= scrollable - 4) {
+        const last = headings[headings.length - 1];
+        if (last && last.el.getBoundingClientRect().top < containerRect.bottom) {
+          activeId = last.id;
         }
       }
       setActive(activeId);
@@ -274,7 +329,7 @@
         const target = document.getElementById(link.dataset.tocId);
         if (!target) return;
         e.preventDefault();
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        scrollToHeading(target, 'smooth');
         if (history.replaceState) {
           history.replaceState(null, '', '#' + link.dataset.tocId);
         }
@@ -282,22 +337,40 @@
         if (window.innerWidth < 1024) {
           setSplit(false, false);
         }
+        if (e.detail > 0) {
+          focusCli();
+        }
       });
     });
 
     let ticking = false;
-    window.addEventListener(
-      'scroll',
-      () => {
-        if (ticking) return;
-        ticking = true;
+    const scheduleUpdate = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        updateOnScroll();
+        ticking = false;
+      });
+    };
+
+    paneScroll.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(scheduleUpdate);
+      ro.observe(paneScroll);
+      ro.observe(postContent);
+    }
+
+    if (window.location.hash) {
+      const initialId = decodeURIComponent(window.location.hash.slice(1));
+      const initialTarget = document.getElementById(initialId);
+      if (initialTarget) {
         requestAnimationFrame(() => {
+          scrollToHeading(initialTarget, 'auto');
           updateOnScroll();
-          ticking = false;
         });
-      },
-      { passive: true }
-    );
+      }
+    }
 
     updateOnScroll();
   }
@@ -384,14 +457,22 @@
     if (cliSuggest) cliSuggest.innerHTML = '';
     if (spDur) spDur.textContent = '';
     if (spChar) spChar.classList.remove('is-err');
-    if (spInputRow && document.activeElement !== cliInput) {
-      spInputRow.classList.remove('is-focused');
+    focusCli();
+  }
+
+  function ensureInitialFocus() {
+    if (!hasTextSelection() && !isInteractiveFocus(document.activeElement)) {
+      focusCli();
     }
   }
 
-  // Always reset cleanly on page load AND bfcache restore (no leftover output, no prefilled cd)
+  // Always reset cleanly AND auto-focus CLI on page load & bfcache restore (no leftover output, no prefilled cd)
   resetCli();
-  window.addEventListener('pageshow', resetCli);
+  requestAnimationFrame(ensureInitialFocus);
+  window.addEventListener('pageshow', () => {
+    resetCli();
+    requestAnimationFrame(ensureInitialFocus);
+  });
 
   function loadSearchIndex() {
     if (searchIndexData) return Promise.resolve(searchIndexData);
@@ -750,9 +831,10 @@
   }
 
   if (spInputRow && cliInput) {
-    spInputRow.addEventListener('click', () => cliInput.focus());
+    spInputRow.addEventListener('click', () => focusCli());
     cliInput.addEventListener('focus', () => {
       spInputRow.classList.add('is-focused');
+      if (win) win.dataset.focus = 'main';
       loadSearchIndex();
     });
     cliInput.addEventListener('blur', () => {
@@ -767,6 +849,18 @@
       } else if (e.key === 'Tab') {
         e.preventDefault();
         handleTabComplete();
+      } else if (e.key === 'PageUp' && paneScroll) {
+        e.preventDefault();
+        paneScroll.scrollBy({
+          top: -Math.max(160, Math.round(paneScroll.clientHeight * 0.82)),
+          behavior: 'smooth',
+        });
+      } else if (e.key === 'PageDown' && paneScroll) {
+        e.preventDefault();
+        paneScroll.scrollBy({
+          top: Math.max(160, Math.round(paneScroll.clientHeight * 0.82)),
+          behavior: 'smooth',
+        });
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         if (histIdx > 0) {
@@ -792,26 +886,45 @@
   }
 
   /* ========================================================================
-     6. Global Keyboard Shortcuts ('/' focuses CLI, 'y' toggles Yazi split)
+     6. Global Terminal Typing & Shortcuts (Seamless CLI Focus Without Breaking Selection)
      ======================================================================== */
 
   document.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.keyCode === 229) return;
 
     if (e.key === 'Escape' && window.innerWidth < 1024 && root.dataset.split === 'open') {
       setSplit(false, false);
       return;
     }
 
-    if (isTypingTarget(document.activeElement)) return;
+    const active = document.activeElement;
+    if (isTypingTarget(active)) return;
 
+    // Never steal focus when text is selected so copying (Cmd/Ctrl+C) works cleanly
+    if (hasTextSelection()) return;
+
+    // Preserve '/' quick-focus when CLI is not focused
     if (e.key === '/' && cliInput) {
       e.preventDefault();
-      cliInput.focus();
-      cliInput.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    } else if (e.key === 'y') {
+      focusCli();
+      return;
+    }
+
+    // Do not hijack keys when focus is on a link or button
+    if (isInteractiveFocus(active)) return;
+
+    // Typing any printable character anywhere in the terminal viewport focuses CLI & receives it
+    if (e.key.length === 1 && e.key !== ' ' && cliInput) {
       e.preventDefault();
-      toggleSplit();
+      focusCli();
+      const start = cliInput.selectionStart ?? cliInput.value.length;
+      const end = cliInput.selectionEnd ?? cliInput.value.length;
+      cliInput.value = cliInput.value.slice(0, start) + e.key + cliInput.value.slice(end);
+      const nextPos = start + e.key.length;
+      try {
+        cliInput.setSelectionRange(nextPos, nextPos);
+      } catch (_) {}
+      if (cliSuggest) cliSuggest.innerHTML = '';
     }
   });
 })();
