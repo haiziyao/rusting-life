@@ -11,6 +11,7 @@
   const backdrop = document.getElementById('yazi-backdrop');
 
   const paletteBtn = document.getElementById('palette-btn');
+  const cmdPaletteBtn = document.getElementById('cmd-palette-btn');
   const splitToggleBtn = document.getElementById('split-toggle-btn');
   const swapSideBtn = document.getElementById('swap-side-btn');
   const yaziSwapBtn = document.getElementById('yazi-swap-btn');
@@ -19,15 +20,10 @@
   const syntaxMocha = document.getElementById('syntax-mocha');
   const syntaxLatte = document.getElementById('syntax-latte');
 
-  const paneCliDock = document.getElementById('pane-cli-dock');
-  const cliResizeHandle = document.getElementById('cli-resize-handle');
-  const cliDrawer = document.getElementById('cli-drawer');
+  // Inline bottom Starship CLI elements
+  const starshipZone = document.getElementById('starship-zone');
   const cliHistory = document.getElementById('cli-history');
-  const cliDockControls = document.getElementById('cli-dock-controls');
-  const cliCollapseBtn = document.getElementById('cli-collapse-btn');
   const cliClearBtn = document.getElementById('cli-clear-btn');
-  const cliReopenBadge = document.getElementById('cli-reopen-badge');
-  const cliReopenLabel = document.getElementById('cli-reopen-label');
   const cliInput = document.getElementById('cli-input');
   const cliSuggest = document.getElementById('cli-suggest');
   const spInputRow = document.getElementById('sp-input-row');
@@ -35,6 +31,21 @@
   const spDur = document.getElementById('sp-dur');
   const spTime = document.getElementById('sp-time');
   const spDir = document.getElementById('sp-dir');
+
+  // Floating Ghostty Command Palette elements
+  const cliPalette = document.getElementById('cli-palette');
+  const cliPaletteBackdrop = document.getElementById('cli-palette-backdrop');
+  const cliPaletteDialog = document.getElementById('cli-palette-dialog');
+  const cliPaletteClose = document.getElementById('cli-palette-close');
+  const paletteCliHistory = document.getElementById('palette-cli-history');
+  const paletteCliClearBtn = document.getElementById('palette-cli-clear-btn');
+  const paletteCliInput = document.getElementById('palette-cli-input');
+  const paletteCliSuggest = document.getElementById('palette-cli-suggest');
+  const paletteSpInputRow = document.getElementById('palette-sp-input-row');
+  const paletteSpChar = document.getElementById('palette-sp-char');
+  const paletteSpDur = document.getElementById('palette-sp-dur');
+  const paletteSpTime = document.getElementById('palette-sp-time');
+  const paletteSpDir = document.getElementById('palette-sp-dir');
 
   const HOME_URL = root.dataset.homeUrl || '/';
   const BLOGS_URL = root.dataset.blogsUrl || '/blogs/';
@@ -53,8 +64,6 @@
   let searchIndexData = null;
   let cmdHistory = [];
   let histIdx = -1;
-  let cliState = 'empty'; // 'empty' | 'expanded' | 'collapsed'
-  let cliOutputCount = 0;
 
   function esc(str) {
     return String(str)
@@ -81,24 +90,14 @@
     return Boolean(sel && sel.toString().length > 0);
   }
 
-  function isInteractiveFocus(el) {
-    if (!el || el === document.body || el === document.documentElement) return false;
-    if (el === paneMain || el === paneScroll || el === paneYazi) return false;
-    if (isTypingTarget(el)) return true;
-    const tag = el.tagName;
-    if (tag === 'A' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'SUMMARY') return true;
-    const role = el.getAttribute && el.getAttribute('role');
-    return role === 'button' || role === 'link' || role === 'menuitem';
-  }
-
-  function focusCli() {
-    if (!cliInput) return;
+  function focusInput(inputEl, rowEl) {
+    if (!inputEl) return;
     try {
-      cliInput.focus({ preventScroll: true });
+      inputEl.focus({ preventScroll: true });
     } catch (_) {
-      cliInput.focus();
+      inputEl.focus();
     }
-    if (spInputRow) spInputRow.classList.add('is-focused');
+    if (rowEl) rowEl.classList.add('is-focused');
     if (win) win.dataset.focus = 'main';
   }
 
@@ -347,9 +346,6 @@
         if (window.innerWidth < 1024) {
           setSplit(false, false);
         }
-        if (e.detail > 0) {
-          focusCli();
-        }
       });
     });
 
@@ -447,238 +443,141 @@
   enhanceCodeBlocks();
 
   /* ========================================================================
-     5. Bottom Starship CLI (Collapsible & Resizable Drawer + Clean Per-Page Reset)
+     5. Shared Starship CLI Engine (End-of-Page Inline + Floating Command Palette)
      ======================================================================== */
 
+  const inlineCli = {
+    kind: 'inline',
+    zone: starshipZone,
+    history: cliHistory,
+    clearBtn: cliClearBtn,
+    inputRow: spInputRow,
+    input: cliInput,
+    suggest: cliSuggest,
+    char: spChar,
+    dur: spDur,
+    time: spTime,
+    dir: spDir,
+  };
+
+  const paletteCli = {
+    kind: 'palette',
+    zone: cliPaletteDialog,
+    history: paletteCliHistory,
+    clearBtn: paletteCliClearBtn,
+    inputRow: paletteSpInputRow,
+    input: paletteCliInput,
+    suggest: paletteCliSuggest,
+    char: paletteSpChar,
+    dur: paletteSpDur,
+    time: paletteSpTime,
+    dir: paletteSpDir,
+  };
+
+  const cliInstances = [inlineCli, paletteCli];
+
+  if (spDir && paletteSpDir) {
+    paletteSpDir.textContent = spDir.textContent;
+  }
+
   function updateClock() {
-    if (!spTime) return;
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
-    spTime.textContent = `${hh}:${mm}`;
+    const formatted = `${hh}:${mm}`;
+    cliInstances.forEach((inst) => {
+      if (inst.time) inst.time.textContent = formatted;
+    });
   }
 
   updateClock();
   setInterval(updateClock, 30000);
 
-  function resetCliCustomHeight() {
-    if (!paneCliDock) return;
-    paneCliDock.classList.remove('has-custom-height');
-    paneCliDock.style.removeProperty('--cli-history-height');
+  function isPaletteOpen() {
+    return Boolean(cliPalette && !cliPalette.hidden);
   }
 
-  function syncCliDrawerUI() {
-    if (cliOutputCount <= 0) {
-      cliState = 'empty';
+  function openPalette() {
+    if (!cliPalette) return;
+    if (window.innerWidth < 1024 && root.dataset.split === 'open') {
+      setSplit(false, false);
     }
-    const isExpanded = cliState === 'expanded' && cliOutputCount > 0;
-    const isCollapsed = cliState === 'collapsed' && cliOutputCount > 0;
+    cliPalette.hidden = false;
+    root.dataset.cliPalette = 'open';
+    if (cmdPaletteBtn) {
+      cmdPaletteBtn.setAttribute('aria-expanded', 'true');
+    }
+    loadSearchIndex();
+    if (paletteCli.history) {
+      paletteCli.history.scrollTop = paletteCli.history.scrollHeight;
+    }
+    focusInput(paletteCli.input, paletteCli.inputRow);
+  }
 
-    if (paneCliDock) {
-      paneCliDock.dataset.cliState = cliState;
+  function closePalette() {
+    if (!isPaletteOpen()) return;
+    cliPalette.hidden = true;
+    delete root.dataset.cliPalette;
+    if (cmdPaletteBtn) {
+      cmdPaletteBtn.setAttribute('aria-expanded', 'false');
     }
-    if (cliDrawer) {
-      cliDrawer.setAttribute('aria-hidden', String(!isExpanded));
-      if ('inert' in cliDrawer) {
-        cliDrawer.inert = !isExpanded;
+    if (paletteCli.suggest) {
+      paletteCli.suggest.innerHTML = '';
+    }
+    if (paletteCli.input && document.activeElement === paletteCli.input) {
+      paletteCli.input.blur();
+    }
+    if (paletteCli.inputRow && (!paletteCli.input || !paletteCli.input.value)) {
+      paletteCli.inputRow.classList.remove('is-focused');
+    }
+  }
+
+  function resetCli(keepFocusInstance = null) {
+    cliInstances.forEach((inst) => {
+      if (inst.history) inst.history.innerHTML = '';
+      if (inst.clearBtn) inst.clearBtn.hidden = true;
+      if (inst.input) inst.input.value = '';
+      if (inst.suggest) inst.suggest.innerHTML = '';
+      if (inst.dur) inst.dur.textContent = '';
+      if (inst.char) inst.char.classList.remove('is-err');
+      if (inst.inputRow && document.activeElement !== inst.input) {
+        inst.inputRow.classList.remove('is-focused');
       }
-    }
-    if (cliDockControls) {
-      cliDockControls.hidden = !isExpanded;
-    }
-    if (cliReopenBadge) {
-      cliReopenBadge.hidden = !isCollapsed;
-      cliReopenBadge.setAttribute('aria-expanded', String(isExpanded));
-    }
-    if (cliReopenLabel) {
-      cliReopenLabel.textContent = `${cliOutputCount} 条输出`;
+    });
+    if (keepFocusInstance && keepFocusInstance.input) {
+      focusInput(keepFocusInstance.input, keepFocusInstance.inputRow);
     }
   }
 
-  function expandCliOutput(scrollToBottom = true) {
-    if (cliOutputCount <= 0) return;
-    cliState = 'expanded';
-    syncCliDrawerUI();
-    if (scrollToBottom && cliHistory) {
-      cliHistory.scrollTop = cliHistory.scrollHeight;
-      requestAnimationFrame(() => {
-        if (cliHistory) cliHistory.scrollTop = cliHistory.scrollHeight;
-      });
-    }
-  }
-
-  function collapseCliOutput(keepFocus = false) {
-    if (cliState !== 'expanded') return false;
-    cliState = 'collapsed';
-    syncCliDrawerUI();
-    if (keepFocus) {
-      focusCli();
-    }
-    return true;
-  }
-
-  function resetCli() {
-    if (cliHistory) cliHistory.innerHTML = '';
-    cliOutputCount = 0;
-    cliState = 'empty';
-    resetCliCustomHeight();
-    syncCliDrawerUI();
-    if (cliInput) cliInput.value = '';
-    if (cliSuggest) cliSuggest.innerHTML = '';
-    if (spDur) spDur.textContent = '';
-    if (spChar) spChar.classList.remove('is-err');
-    focusCli();
-  }
-
-  function ensureInitialFocus() {
-    if (!hasTextSelection() && !isInteractiveFocus(document.activeElement)) {
-      focusCli();
-    }
-  }
-
-  // Always reset cleanly AND auto-focus CLI on page load & bfcache restore (no leftover output, no prefilled cd)
-  resetCli();
-  requestAnimationFrame(ensureInitialFocus);
+  // Clean per-page reset on load & bfcache restore — NEVER auto-focus!
+  resetCli(null);
+  closePalette();
   window.addEventListener('pageshow', () => {
-    resetCli();
-    requestAnimationFrame(ensureInitialFocus);
+    resetCli(null);
+    closePalette();
   });
 
-  if (cliCollapseBtn) {
-    cliCollapseBtn.addEventListener('click', () => collapseCliOutput(true));
-  }
-  if (cliClearBtn) {
-    cliClearBtn.addEventListener('click', () => resetCli());
-  }
-  if (cliReopenBadge) {
-    cliReopenBadge.addEventListener('click', () => {
-      expandCliOutput(true);
-      focusCli();
-    });
-  }
-
-  // Ghostty-style horizontal drag handle above expanded CLI output
-  if (cliResizeHandle && paneCliDock && cliHistory) {
-    let resizing = false;
-    let startY = 0;
-    let startHeight = 160;
-
-    function beginResize(clientY) {
-      if (cliState !== 'expanded') return;
-      resizing = true;
-      startY = clientY;
-      startHeight = Math.round(cliHistory.getBoundingClientRect().height) || 120;
-      cliResizeHandle.classList.add('is-dragging');
-      paneCliDock.classList.add('is-resizing');
-      document.body.style.userSelect = 'none';
-      document.body.style.cursor = 'row-resize';
-    }
-
-    function updateResize(clientY) {
-      if (!resizing) return;
-      const dy = startY - clientY;
-      const maxH = Math.max(
-        180,
-        Math.round((paneMain ? paneMain.clientHeight : window.innerHeight) * 0.65)
-      );
-      const nextH = Math.max(72, Math.min(maxH, Math.round(startHeight + dy)));
-      paneCliDock.classList.add('has-custom-height');
-      paneCliDock.style.setProperty('--cli-history-height', nextH + 'px');
-    }
-
-    function endResize() {
-      if (!resizing) return;
-      resizing = false;
-      cliResizeHandle.classList.remove('is-dragging');
-      paneCliDock.classList.remove('is-resizing');
-      document.body.style.userSelect = '';
-      document.body.style.cursor = '';
-    }
-
-    cliResizeHandle.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
-      beginResize(e.clientY);
-      e.preventDefault();
-    });
-
-    window.addEventListener('mousemove', (e) => {
-      if (!resizing) return;
-      updateResize(e.clientY);
-    });
-
-    window.addEventListener('mouseup', () => {
-      endResize();
-    });
-
-    cliResizeHandle.addEventListener(
-      'touchstart',
-      (e) => {
-        if (!e.touches || !e.touches.length) return;
-        beginResize(e.touches[0].clientY);
-        e.preventDefault();
-      },
-      { passive: false }
-    );
-
-    window.addEventListener(
-      'touchmove',
-      (e) => {
-        if (!resizing || !e.touches || !e.touches.length) return;
-        updateResize(e.touches[0].clientY);
-        e.preventDefault();
-      },
-      { passive: false }
-    );
-
-    window.addEventListener('touchend', () => endResize());
-    window.addEventListener('touchcancel', () => endResize());
-
-    cliResizeHandle.addEventListener('dblclick', () => {
-      resetCliCustomHeight();
-    });
-  }
-
-  // Click in reading area auto-collapses expanded CLI output without disrupting text selection or links
-  if (paneScroll) {
-    let scrollDownMeta = null;
-
-    paneScroll.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) {
-        scrollDownMeta = null;
-        return;
+  if (cmdPaletteBtn) {
+    cmdPaletteBtn.addEventListener('click', () => {
+      if (isPaletteOpen()) {
+        closePalette();
+      } else {
+        openPalette();
       }
-      scrollDownMeta = {
-        x: e.clientX,
-        y: e.clientY,
-        hadSelection: hasTextSelection(),
-      };
     });
-
-    paneScroll.addEventListener('click', (e) => {
-      const meta = scrollDownMeta;
-      scrollDownMeta = null;
-
-      if (cliState !== 'expanded') return;
-      if (e.defaultPrevented || e.button !== 0) return;
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      if (e.detail > 1) return;
-      if (hasTextSelection()) return;
-
-      if (meta) {
-        const dx = Math.abs(e.clientX - meta.x);
-        const dy = Math.abs(e.clientY - meta.y);
-        if (dx > 5 || dy > 5 || meta.hadSelection) return;
+  }
+  if (cliPaletteBackdrop) {
+    cliPaletteBackdrop.addEventListener('click', () => closePalette());
+  }
+  if (cliPaletteClose) {
+    cliPaletteClose.addEventListener('click', () => closePalette());
+  }
+  if (paletteCliHistory) {
+    paletteCliHistory.addEventListener('click', (e) => {
+      const link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (link && link.getAttribute('href').startsWith('#')) {
+        closePalette();
       }
-
-      const interactive =
-        e.target && e.target.closest
-          ? e.target.closest(
-              'a, button, input, textarea, select, summary, label, [role="button"], [role="link"]'
-            )
-          : null;
-      if (interactive) return;
-
-      collapseCliOutput(false);
     });
   }
 
@@ -714,11 +613,8 @@
     return searchIndexPromise;
   }
 
-  function appendOutput(cmd, bodyHtml, isErr, elapsedMs) {
-    if (!cliHistory) return;
-    const item = document.createElement('div');
-    item.className = 'cli-entry';
-    item.innerHTML = `
+  function appendOutput(cmd, bodyHtml, isErr, elapsedMs, sourceInst = null) {
+    const entryHtml = `
       <div class="cli-echo-line">
         <span class="cli-echo-sym ${isErr ? 'is-err' : ''}">❯</span>
         <span>${esc(cmd)}</span>
@@ -726,12 +622,29 @@
       </div>
       <div class="cli-out-body">${bodyHtml}</div>
     `;
-    cliHistory.appendChild(item);
-    cliOutputCount = cliHistory.children.length;
-    // Automatically expand drawer on new output and keep scrolled to latest entry
-    expandCliOutput(true);
-    if (spChar) spChar.classList.toggle('is-err', Boolean(isErr));
-    if (spDur) spDur.textContent = `in ${elapsedMs}ms`;
+
+    cliInstances.forEach((inst) => {
+      if (!inst.history) return;
+      const item = document.createElement('div');
+      item.className = 'cli-entry';
+      item.innerHTML = entryHtml;
+      inst.history.appendChild(item);
+      inst.history.scrollTop = inst.history.scrollHeight;
+      requestAnimationFrame(() => {
+        if (inst.history) inst.history.scrollTop = inst.history.scrollHeight;
+      });
+      if (inst.clearBtn) inst.clearBtn.hidden = false;
+      if (inst.char) inst.char.classList.toggle('is-err', Boolean(isErr));
+      if (inst.dur) inst.dur.textContent = `in ${elapsedMs}ms`;
+    });
+
+    if (sourceInst && sourceInst.kind === 'inline' && starshipZone) {
+      requestAnimationFrame(() => {
+        try {
+          starshipZone.scrollIntoView({ block: 'nearest' });
+        } catch (_) {}
+      });
+    }
   }
 
   function buildSnippet(text, keyword) {
@@ -750,12 +663,14 @@
     return esc(text).replace(regex, (m) => `<span class="hl">${m}</span>`);
   }
 
-  async function runCommand(raw) {
+  async function runCommand(raw, sourceInst = inlineCli) {
     const t0 = performance.now();
     const trimmed = raw.trim();
     if (!trimmed) return;
 
-    if (cliSuggest) cliSuggest.innerHTML = '';
+    cliInstances.forEach((inst) => {
+      if (inst.suggest) inst.suggest.innerHTML = '';
+    });
     cmdHistory.push(trimmed);
     histIdx = cmdHistory.length;
 
@@ -765,7 +680,7 @@
     const dur = () => Math.max(1, Math.round(performance.now() - t0));
 
     if (cmd === 'clear') {
-      resetCli();
+      resetCli(sourceInst);
       return;
     }
 
@@ -779,22 +694,24 @@
         <div class="cli-muted">• <span class="cli-cmd-name">y</span> / <span class="cli-cmd-name">yazi</span> — 裂变 / 收起 Yazi 目录与结构大纲分屏</div>
         <div class="cli-muted">• <span class="cli-cmd-name">swap</span> — 左右互换分屏位置（左目录右正文 ↔ 左正文右目录）</div>
         <div class="cli-muted">• <span class="cli-cmd-name">theme [mocha|latte]</span> — 切换 Catppuccin Mocha / Latte 调色板</div>
-        <div class="cli-muted">• <span class="cli-cmd-name">clear</span> — 清空输出（Ctrl+L 清空 · Esc 收起抽屉 · 顶部手柄可拖拽调高 · Tab 补全）</div>
+        <div class="cli-muted">• <span class="cli-cmd-name">clear</span> — 清空输出（快捷键 <span class="cli-cmd-name">Ctrl+L</span>）</div>
+        <div class="cli-muted">• <span class="cli-cmd-name">快捷键</span> — 阅读时随时按 <span class="cli-cmd-name">/</span> · <span class="cli-cmd-name">:</span> · <span class="cli-cmd-name">⌘K</span>/<span class="cli-cmd-name">Ctrl+K</span> · <span class="cli-cmd-name">\`</span> 呼出命令浮层（<span class="cli-cmd-name">Esc</span> 关闭不丢阅读位置）；非输入态按 <span class="cli-cmd-name">y</span> 开关 Yazi 分屏；<span class="cli-cmd-name">Tab</span> 补全，<span class="cli-cmd-name">↑↓</span> 历史</div>
         `,
         false,
-        dur()
+        dur(),
+        sourceInst
       );
       return;
     }
 
     if (cmd === 'pwd') {
       const dir = spDir ? spDir.textContent : '~';
-      appendOutput(trimmed, `<div class="cli-muted">${esc(dir)}</div>`, false, dur());
+      appendOutput(trimmed, `<div class="cli-muted">${esc(dir)}</div>`, false, dur(), sourceInst);
       return;
     }
 
     if (cmd === 'whoami') {
-      appendOutput(trimmed, `<div class="cli-muted">hzy · rusting-life</div>`, false, dur());
+      appendOutput(trimmed, `<div class="cli-muted">hzy · rusting-life</div>`, false, dur(), sourceInst);
       return;
     }
 
@@ -809,7 +726,8 @@
         trimmed,
         `<div class="cli-muted">yazi split <span class="cli-ok">${opened ? 'opened' : 'closed'}</span>${opened ? `（当前在${sideLabel}，敲 <span class="cli-cmd-name">swap</span> 可左右互换）` : ''}</div>`,
         false,
-        dur()
+        dur(),
+        sourceInst
       );
       return;
     }
@@ -821,7 +739,8 @@
         trimmed,
         `<div class="cli-muted">split panes swapped → <span class="cli-ok">${desc}</span></div>`,
         false,
-        dur()
+        dur(),
+        sourceInst
       );
       return;
     }
@@ -841,7 +760,8 @@
         trimmed,
         `<div class="cli-muted">palette switched to <strong style="color:var(--ctp-lavender)">catppuccin_${next}</strong></div>`,
         false,
-        dur()
+        dur(),
+        sourceInst
       );
       return;
     }
@@ -851,7 +771,7 @@
       const target = args.find((a) => !a.startsWith('-')) || 'blogs';
       if (target === 'tags' || target === 'tags/') {
         if (!data.tags.length) {
-          appendOutput(trimmed, `<div class="cli-muted">0 tags</div>`, false, dur());
+          appendOutput(trimmed, `<div class="cli-muted">0 tags</div>`, false, dur(), sourceInst);
           return;
         }
         const html = data.tags
@@ -860,7 +780,7 @@
               `<a class="tag-pill" href="${esc(t.url)}" style="margin-right:10px;display:inline-block;">#${esc(t.name)} (${t.count})</a>`
           )
           .join('');
-        appendOutput(trimmed, `<div>${html}</div>`, false, dur());
+        appendOutput(trimmed, `<div>${html}</div>`, false, dur(), sourceInst);
         return;
       }
 
@@ -875,7 +795,8 @@
           trimmed,
           html || `<div class="cli-muted">0 posts</div>`,
           false,
-          dur()
+          dur(),
+          sourceInst
         );
         return;
       }
@@ -884,7 +805,8 @@
         trimmed,
         `<div class="cli-err">ls: cannot access '${esc(target)}': No such directory (try: ls blogs | ls tags)</div>`,
         true,
-        dur()
+        dur(),
+        sourceInst
       );
       return;
     }
@@ -935,7 +857,8 @@
         trimmed,
         `<div class="cli-err">cd: no such directory or post: ${esc(rawTarget)}</div>`,
         true,
-        dur()
+        dur(),
+        sourceInst
       );
       return;
     }
@@ -944,7 +867,7 @@
       const kwParts = args.filter((a) => !a.startsWith('-'));
       const kw = kwParts.join(' ').trim();
       if (!kw) {
-        appendOutput(trimmed, `<div class="cli-err">usage: grep [-i] &lt;关键词&gt;</div>`, true, dur());
+        appendOutput(trimmed, `<div class="cli-err">usage: grep [-i] &lt;关键词&gt;</div>`, true, dur(), sourceInst);
         return;
       }
 
@@ -958,7 +881,7 @@
       });
 
       if (!matches.length) {
-        appendOutput(trimmed, `<div class="cli-muted">0 matches for "${esc(kw)}"</div>`, false, dur());
+        appendOutput(trimmed, `<div class="cli-muted">0 matches for "${esc(kw)}"</div>`, false, dur(), sourceInst);
         return;
       }
 
@@ -982,7 +905,7 @@
             `;
           })
           .join('');
-      appendOutput(trimmed, html, false, dur());
+      appendOutput(trimmed, html, false, dur(), sourceInst);
       return;
     }
 
@@ -990,26 +913,27 @@
       trimmed,
       `<div class="cli-err">zsh: command not found: ${esc(cmd)} (输入 <span class="cli-cmd-name">help</span> 查看可用命令)</div>`,
       true,
-      dur()
+      dur(),
+      sourceInst
     );
   }
 
   // Tab auto-completion for commands, paths & article slugs
   const COMMANDS = ['grep', 'ls', 'cd', 'y', 'yazi', 'swap', 'theme', 'help', 'clear', 'pwd', 'whoami'];
 
-  async function handleTabComplete() {
-    if (!cliInput) return;
-    const val = cliInput.value;
+  async function handleTabComplete(inst) {
+    if (!inst || !inst.input) return;
+    const val = inst.input.value;
     const parts = val.split(/\s+/);
 
     if (parts.length <= 1) {
       const prefix = (parts[0] || '').toLowerCase();
       const hits = COMMANDS.filter((c) => c.startsWith(prefix));
       if (hits.length === 1) {
-        cliInput.value = hits[0] + ' ';
-        if (cliSuggest) cliSuggest.innerHTML = '';
-      } else if (hits.length > 1 && cliSuggest) {
-        cliSuggest.innerHTML = hits.map((h) => `<span>${esc(h)}</span>`).join('');
+        inst.input.value = hits[0] + ' ';
+        if (inst.suggest) inst.suggest.innerHTML = '';
+      } else if (hits.length > 1 && inst.suggest) {
+        inst.suggest.innerHTML = hits.map((h) => `<span>${esc(h)}</span>`).join('');
       }
       return;
     }
@@ -1032,125 +956,145 @@
     const hits = candidates.filter((c) => c.toLowerCase().startsWith(argPrefix));
     if (hits.length === 1) {
       parts[parts.length - 1] = hits[0];
-      cliInput.value = parts.join(' ');
-      if (cliSuggest) cliSuggest.innerHTML = '';
-    } else if (hits.length > 1 && cliSuggest) {
-      cliSuggest.innerHTML = hits.slice(0, 8).map((h) => `<span>${esc(h)}</span>`).join('');
+      inst.input.value = parts.join(' ');
+      if (inst.suggest) inst.suggest.innerHTML = '';
+    } else if (hits.length > 1 && inst.suggest) {
+      inst.suggest.innerHTML = hits.slice(0, 8).map((h) => `<span>${esc(h)}</span>`).join('');
     }
   }
 
-  if (spInputRow && cliInput) {
-    spInputRow.addEventListener('click', () => focusCli());
-    cliInput.addEventListener('focus', () => {
-      spInputRow.classList.add('is-focused');
+  function bindCliInstance(inst) {
+    if (!inst.inputRow || !inst.input) return;
+
+    if (inst.clearBtn) {
+      inst.clearBtn.addEventListener('click', () => resetCli(inst));
+    }
+
+    inst.inputRow.addEventListener('click', () => focusInput(inst.input, inst.inputRow));
+
+    inst.input.addEventListener('focus', () => {
+      inst.inputRow.classList.add('is-focused');
       if (win) win.dataset.focus = 'main';
       loadSearchIndex();
     });
-    cliInput.addEventListener('blur', () => {
-      if (!cliInput.value) spInputRow.classList.remove('is-focused');
+
+    inst.input.addEventListener('blur', () => {
+      if (!inst.input.value) inst.inputRow.classList.remove('is-focused');
     });
 
-    cliInput.addEventListener('keydown', (e) => {
+    inst.input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        const val = cliInput.value;
-        cliInput.value = '';
-        runCommand(val);
+        const val = inst.input.value;
+        inst.input.value = '';
+        runCommand(val, inst);
       } else if (e.key === 'Tab') {
         e.preventDefault();
-        handleTabComplete();
-      } else if (e.key === 'PageUp' && paneScroll) {
-        e.preventDefault();
-        paneScroll.scrollBy({
-          top: -Math.max(160, Math.round(paneScroll.clientHeight * 0.82)),
-          behavior: 'smooth',
-        });
-      } else if (e.key === 'PageDown' && paneScroll) {
-        e.preventDefault();
-        paneScroll.scrollBy({
-          top: Math.max(160, Math.round(paneScroll.clientHeight * 0.82)),
-          behavior: 'smooth',
-        });
+        handleTabComplete(inst);
+      } else if (e.key === 'PageUp') {
+        const scroller = inst.kind === 'palette' ? inst.history : paneScroll;
+        if (scroller) {
+          e.preventDefault();
+          scroller.scrollBy({
+            top: -Math.max(140, Math.round(scroller.clientHeight * 0.82)),
+            behavior: 'smooth',
+          });
+        }
+      } else if (e.key === 'PageDown') {
+        const scroller = inst.kind === 'palette' ? inst.history : paneScroll;
+        if (scroller) {
+          e.preventDefault();
+          scroller.scrollBy({
+            top: Math.max(140, Math.round(scroller.clientHeight * 0.82)),
+            behavior: 'smooth',
+          });
+        }
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         if (histIdx > 0) {
           histIdx--;
-          cliInput.value = cmdHistory[histIdx] || '';
+          inst.input.value = cmdHistory[histIdx] || '';
         }
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         if (histIdx < cmdHistory.length - 1) {
           histIdx++;
-          cliInput.value = cmdHistory[histIdx] || '';
+          inst.input.value = cmdHistory[histIdx] || '';
         } else {
           histIdx = cmdHistory.length;
-          cliInput.value = '';
+          inst.input.value = '';
         }
       } else if (e.key === 'Escape') {
-        if (cliState === 'expanded') {
-          e.preventDefault();
-          if (cliSuggest) cliSuggest.innerHTML = '';
-          collapseCliOutput(true);
-        } else if (cliSuggest && cliSuggest.innerHTML) {
-          e.preventDefault();
-          cliSuggest.innerHTML = '';
+        e.preventDefault();
+        if (inst.kind === 'palette') {
+          closePalette();
+        } else if (inst.suggest && inst.suggest.innerHTML) {
+          inst.suggest.innerHTML = '';
+        } else {
+          inst.input.blur();
         }
       } else if (e.ctrlKey && e.key.toLowerCase() === 'l') {
         e.preventDefault();
-        resetCli();
+        resetCli(inst);
       } else {
-        if (cliSuggest) cliSuggest.innerHTML = '';
+        if (inst.suggest) inst.suggest.innerHTML = '';
       }
     });
   }
 
+  cliInstances.forEach(bindCliInstance);
+
   /* ========================================================================
-     6. Global Terminal Typing & Shortcuts (Seamless CLI Focus Without Breaking Selection)
+     6. Global Keyboard Shortcuts (Non-Intrusive Summon: /, :, Cmd/Ctrl+K, `, y)
      ======================================================================== */
 
   document.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.keyCode === 229) return;
+    if (e.isComposing || e.keyCode === 229) return;
 
-    if (e.key === 'Escape') {
-      if (window.innerWidth < 1024 && root.dataset.split === 'open') {
-        setSplit(false, false);
-        return;
-      }
-      if (cliState === 'expanded') {
-        e.preventDefault();
-        if (cliSuggest) cliSuggest.innerHTML = '';
-        collapseCliOutput(true);
-        return;
-      }
-    }
-
-    const active = document.activeElement;
-    if (isTypingTarget(active)) return;
-
-    // Never steal focus when text is selected so copying (Cmd/Ctrl+C) works cleanly
-    if (hasTextSelection()) return;
-
-    // Preserve '/' quick-focus when CLI is not focused
-    if (e.key === '/' && cliInput) {
+    // Cmd+K / Ctrl+K toggles the floating Ghostty Command Palette from anywhere
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      focusCli();
+      if (isPaletteOpen()) {
+        closePalette();
+      } else {
+        openPalette();
+      }
       return;
     }
 
-    // Do not hijack keys when focus is on a link or button
-    if (isInteractiveFocus(active)) return;
+    if (e.key === 'Escape') {
+      if (isPaletteOpen()) {
+        e.preventDefault();
+        closePalette();
+        return;
+      }
+      if (window.innerWidth < 1024 && root.dataset.split === 'open') {
+        e.preventDefault();
+        setSplit(false, false);
+        return;
+      }
+      return;
+    }
 
-    // Typing any printable character anywhere in the terminal viewport focuses CLI & receives it
-    if (e.key.length === 1 && e.key !== ' ' && cliInput) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    // Never hijack keys while typing in any input/textarea or selecting text
+    const active = document.activeElement;
+    if (isTypingTarget(active)) return;
+    if (hasTextSelection()) return;
+    if (isPaletteOpen()) return;
+
+    // Summon floating command palette: /, :, or ` (backtick)
+    const isBacktick = e.key === '`' || (!e.shiftKey && e.code === 'Backquote');
+    if (e.key === '/' || e.key === ':' || isBacktick) {
       e.preventDefault();
-      focusCli();
-      const start = cliInput.selectionStart ?? cliInput.value.length;
-      const end = cliInput.selectionEnd ?? cliInput.value.length;
-      cliInput.value = cliInput.value.slice(0, start) + e.key + cliInput.value.slice(end);
-      const nextPos = start + e.key.length;
-      try {
-        cliInput.setSelectionRange(nextPos, nextPos);
-      } catch (_) {}
-      if (cliSuggest) cliSuggest.innerHTML = '';
+      openPalette();
+      return;
+    }
+
+    // Quick toggle Yazi split pane when not typing
+    if (!e.shiftKey && e.key === 'y') {
+      e.preventDefault();
+      toggleSplit();
     }
   });
 })();

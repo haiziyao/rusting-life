@@ -256,10 +256,16 @@ a:hover {
   min-width: 60px;
 }
 
-html[data-split="open"] .tb-split-btn {
+html[data-split="open"] .tb-split-btn,
+html[data-cli-palette="open"] .tb-cmd-btn {
   border-color: var(--ctp-lavender);
   color: var(--ctp-lavender);
   background: rgba(180, 190, 254, 0.12);
+}
+
+html[data-palette="latte"][data-split="open"] .tb-split-btn,
+html[data-palette="latte"][data-cli-palette="open"] .tb-cmd-btn {
+  background: rgba(114, 135, 253, 0.14);
 }
 
 html[data-split="closed"] .tb-swap-btn {
@@ -325,80 +331,6 @@ html[data-side="left"] .ghostty-workspace {
 html[data-split="open"] .pane-main-inner {
   max-width: 920px;
   padding: 20px 32px 28px;
-}
-
-.pane-cli-dock {
-  flex: 0 0 auto;
-  background: var(--ctp-base);
-  border-top: 1px solid var(--ctp-surface0);
-  position: relative;
-  z-index: 8;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.pane-cli-dock:focus-within {
-  border-top-color: var(--ctp-surface1);
-}
-
-.pane-cli-dock[data-cli-state="expanded"] {
-  border-top-color: transparent;
-}
-
-/* Ghostty-style horizontal resize handle above expanded CLI output */
-.cli-resize-handle {
-  display: none;
-  position: absolute;
-  top: -5px;
-  left: 0;
-  right: 0;
-  height: 10px;
-  cursor: row-resize;
-  z-index: 12;
-  user-select: none;
-  touch-action: none;
-}
-
-.pane-cli-dock[data-cli-state="expanded"] .cli-resize-handle {
-  display: block;
-}
-
-.cli-resize-handle::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 4px;
-  height: 1px;
-  background: var(--ctp-divider);
-  transition: background-color 0.15s ease, height 0.15s ease, top 0.15s ease;
-}
-
-.cli-resize-handle::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 3px;
-  width: 38px;
-  height: 3px;
-  transform: translateX(-50%);
-  border-radius: 999px;
-  background: var(--ctp-divider);
-  opacity: 0.85;
-  transition: background-color 0.15s ease, width 0.15s ease, opacity 0.15s ease;
-}
-
-.cli-resize-handle:hover::before,
-.cli-resize-handle.is-dragging::before {
-  background: var(--ctp-lavender);
-  height: 2px;
-  top: 3.5px;
-}
-
-.cli-resize-handle:hover::after,
-.cli-resize-handle.is-dragging::after {
-  background: var(--ctp-lavender);
-  width: 56px;
-  opacity: 1;
 }
 
 /* Ghostty unfocused-split-opacity = 0.85 simulation on desktop split */
@@ -1515,76 +1447,38 @@ html[data-palette="latte"] .post-content tr:nth-child(even) td {
 }
 
 /* ==========================================================================
-   Bottom Docked Starship Catppuccin-Powerline CLI (Ultra-Slim + Collapsible Drawer)
+   End-of-Page Starship Catppuccin-Powerline CLI (Document Flow + Scrollable History)
    ========================================================================== */
 
 .starship-zone {
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 5px 36px 6px;
+  margin-top: 32px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--ctp-surface1);
 }
 
-html[data-split="open"] .starship-zone {
-  max-width: 920px;
-  padding: 5px 32px 6px;
-}
-
-.pane-cli-dock[data-cli-state="expanded"] .starship-zone {
-  padding-top: 7px;
-}
-
-/* Smooth collapsible output drawer */
-.cli-drawer {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  margin-bottom: 0;
-  pointer-events: none;
-  transition:
-    grid-template-rows 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.16s ease,
-    margin-bottom 0.2s ease;
-}
-
-.pane-cli-dock[data-cli-state="expanded"] .cli-drawer {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  margin-bottom: 6px;
-  pointer-events: auto;
-}
-
-.pane-cli-dock.is-resizing .cli-drawer {
-  transition: none;
-}
-
-.cli-drawer-inner {
-  overflow: hidden;
-  min-height: 0;
-}
-
-/* Restrained scrollable history viewport: leaves most of the viewport for reading */
+/* Fixed max-height scrollable history viewport: never stretches footer infinitely */
 .cli-history {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  max-height: min(160px, 22dvh);
+  gap: 8px;
+  max-height: 240px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  margin-bottom: 10px;
   scrollbar-width: thin;
   scrollbar-color: var(--ctp-surface2) transparent;
 }
 
-.pane-cli-dock.has-custom-height .cli-history {
-  height: min(var(--cli-history-height, 160px), 65dvh);
-  max-height: min(var(--cli-history-height, 160px), 65dvh);
+.cli-history:empty {
+  display: none;
+  margin-bottom: 0;
 }
 
 .cli-history:not(:empty) {
   background: var(--ctp-mantle);
   border: 1px solid var(--ctp-surface0);
-  border-radius: 7px;
-  padding: 8px 12px;
+  border-radius: 8px;
+  padding: 10px 13px;
 }
 
 .cli-entry {
@@ -1678,7 +1572,7 @@ html[data-split="open"] .starship-zone {
 .sp-bar {
   display: inline-flex;
   flex-wrap: wrap;
-  align-items: stretch;
+  align-items: center;
   min-height: 20px;
   line-height: 20px;
   font-size: 11.5px;
@@ -1691,6 +1585,7 @@ html[data-split="open"] .starship-zone {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  height: 20px;
   padding: 0 8px 0 7px;
   color: var(--ctp-pill-fg);
   position: relative;
@@ -1750,29 +1645,47 @@ html[data-split="open"] .starship-zone {
   font-weight: 500;
   color: var(--ctp-overlay1);
   align-self: center;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
-.cli-dock-actions {
+.cli-inline-actions {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   margin-left: auto;
   flex-shrink: 0;
 }
 
-.cli-dock-controls {
+.cli-shortcut-hints {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  user-select: none;
 }
 
-.cli-dock-controls[hidden],
-.cli-reopen-badge[hidden] {
+.cli-shortcut-hints kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--ctp-surface0);
+  border: 1px solid var(--ctp-surface1);
+  color: var(--ctp-peach);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cli-ctl-btn[hidden] {
   display: none;
 }
 
-.cli-ctl-btn,
-.cli-reopen-badge {
+.cli-ctl-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1805,24 +1718,6 @@ html[data-split="open"] .starship-zone {
 .cli-ctl-key {
   color: var(--ctp-peach);
   font-weight: 700;
-}
-
-.cli-reopen-badge {
-  background: rgba(180, 190, 254, 0.1);
-  border-color: var(--ctp-surface1);
-  color: var(--ctp-subtext1);
-}
-
-.cli-reopen-badge:hover {
-  border-color: var(--ctp-lavender);
-  color: var(--ctp-lavender);
-  background: rgba(180, 190, 254, 0.16);
-}
-
-.cli-reopen-arrow {
-  color: var(--ctp-lavender);
-  font-size: 9px;
-  line-height: 1;
 }
 
 /* Line 2: ❯ + Ghostty Blinking Block Cursor + Input */
@@ -1924,20 +1819,155 @@ html[data-split="open"] .starship-zone {
 }
 
 /* ==========================================================================
+   Floating Ghostty + Starship Command Palette Overlay
+   ========================================================================== */
+
+@keyframes cli-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cli-palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cli-palette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(11dvh, 88px) 16px 20px;
+}
+
+.cli-palette-overlay[hidden] {
+  display: none;
+}
+
+.cli-palette-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 17, 27, 0.58);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: cli-backdrop-in 0.14s ease-out;
+}
+
+html[data-palette="latte"] .cli-palette-backdrop {
+  background: rgba(76, 79, 105, 0.34);
+}
+
+.cli-palette-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(760px, 100%);
+  max-height: calc(100dvh - 110px);
+  display: flex;
+  flex-direction: column;
+  background: var(--ctp-base);
+  border: 1px solid var(--ctp-surface2);
+  border-radius: 12px;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(180, 190, 254, 0.14);
+  overflow: hidden;
+  animation: cli-palette-in 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-palette="latte"] .cli-palette-dialog {
+  box-shadow:
+    0 20px 54px rgba(76, 79, 105, 0.24),
+    0 0 0 1px rgba(114, 135, 253, 0.16);
+}
+
+.cli-palette-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  background: var(--ctp-crust);
+  border-bottom: 1px solid var(--ctp-surface0);
+  font-size: 12px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.cli-palette-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-weight: 700;
+  color: var(--ctp-text);
+}
+
+.cli-palette-icon {
+  color: var(--ctp-peach);
+  font-weight: 800;
+}
+
+.cli-palette-sub {
+  color: var(--ctp-overlay1);
+  font-weight: 500;
+  font-size: 11.5px;
+}
+
+.cli-palette-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.cli-palette-body {
+  padding: 13px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cli-palette-history {
+  max-height: min(44dvh, 320px);
+  margin-bottom: 8px;
+}
+
+.cli-palette-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 6px 14px;
+  background: var(--ctp-mantle);
+  border-top: 1px solid var(--ctp-surface0);
+  font-size: 11px;
+  color: var(--ctp-overlay1);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.cli-palette-foot code {
+  color: var(--ctp-peach);
+  font-weight: 700;
+}
+
+/* ==========================================================================
    Responsive Mobile / Tablet Drawer (< 1024px)
    ========================================================================== */
 
 @media (max-width: 1023px) {
   .pane-main-inner {
-    padding: 14px 18px 20px;
-  }
-
-  .starship-zone {
-    padding: 5px 18px calc(6px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .pane-cli-dock[data-cli-state="expanded"] .starship-zone {
-    padding-top: 7px;
+    padding: 14px 18px calc(24px + env(safe-area-inset-bottom, 0px));
   }
 
   .titlebar-badge,
@@ -2005,34 +2035,82 @@ html[data-split="open"] .starship-zone {
   }
 }
 
+@media (max-width: 768px) {
+  .sp-input {
+    font-size: 16px;
+  }
+}
+
 @media (max-width: 560px) {
   .ghostty-titlebar {
-    padding: 8px 12px;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .titlebar-left {
+    min-width: auto;
   }
 
   .win-title {
     display: none;
   }
 
+  .titlebar-actions {
+    gap: 5px;
+  }
+
+  .tb-btn {
+    padding: 3px 7px;
+    font-size: 11px;
+  }
+
+  .tb-palette-btn {
+    min-width: 52px;
+  }
+
   .pane-main-inner {
-    padding: 12px 14px 18px;
+    padding: 12px 14px calc(22px + env(safe-area-inset-bottom, 0px));
   }
 
   .starship-zone {
-    padding: 4px 14px calc(5px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .pane-cli-dock[data-cli-state="expanded"] .starship-zone {
-    padding-top: 6px;
+    margin-top: 24px;
+    padding-top: 14px;
   }
 
   .cli-history {
-    max-height: min(130px, 22dvh);
+    max-height: 210px;
+  }
+
+  .cli-palette-overlay {
+    padding: 10px 10px 12px;
+  }
+
+  .cli-palette-dialog {
+    max-height: calc(100dvh - 24px);
+    border-radius: 10px;
+  }
+
+  .cli-palette-head {
+    padding: 8px 11px;
+  }
+
+  .cli-palette-body {
+    padding: 10px 12px 10px;
+  }
+
+  .cli-palette-history {
+    max-height: min(36dvh, 240px);
+  }
+
+  .cli-palette-hints,
+  .cli-palette-sub,
+  .cli-inline-actions .cli-shortcut-hints {
+    display: none;
   }
 
   .sp-bar-row {
     gap: 6px;
-    margin-bottom: 2px;
+    margin-bottom: 4px;
   }
 
   .sp-bar {
@@ -2056,24 +2134,29 @@ html[data-split="open"] .starship-zone {
   }
 
   .sp-seg {
+    height: 18px;
+    line-height: 18px;
     padding: 0 6px 0 5px;
   }
 
-  .cli-ctl-key,
-  .cli-ctl-sep {
+  .sp-dur {
+    margin-left: 5px;
+    font-size: 10px;
+  }
+
+  .cli-ctl-key {
     display: none;
   }
 
-  .cli-ctl-btn,
-  .cli-reopen-badge {
-    height: 18px;
-    padding: 0 6px;
+  .cli-ctl-btn {
+    height: 20px;
+    padding: 0 7px;
     font-size: 10.5px;
   }
 
   .sp-peach {
     display: inline-block;
-    max-width: 140px;
+    max-width: 114px;
     overflow: hidden;
     text-overflow: ellipsis;
     vertical-align: top;
