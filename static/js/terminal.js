@@ -19,7 +19,15 @@
   const syntaxMocha = document.getElementById('syntax-mocha');
   const syntaxLatte = document.getElementById('syntax-latte');
 
+  const paneCliDock = document.getElementById('pane-cli-dock');
+  const cliResizeHandle = document.getElementById('cli-resize-handle');
+  const cliDrawer = document.getElementById('cli-drawer');
   const cliHistory = document.getElementById('cli-history');
+  const cliDockControls = document.getElementById('cli-dock-controls');
+  const cliCollapseBtn = document.getElementById('cli-collapse-btn');
+  const cliClearBtn = document.getElementById('cli-clear-btn');
+  const cliReopenBadge = document.getElementById('cli-reopen-badge');
+  const cliReopenLabel = document.getElementById('cli-reopen-label');
   const cliInput = document.getElementById('cli-input');
   const cliSuggest = document.getElementById('cli-suggest');
   const spInputRow = document.getElementById('sp-input-row');
@@ -45,6 +53,8 @@
   let searchIndexData = null;
   let cmdHistory = [];
   let histIdx = -1;
+  let cliState = 'empty'; // 'empty' | 'expanded' | 'collapsed'
+  let cliOutputCount = 0;
 
   function esc(str) {
     return String(str)
@@ -437,7 +447,7 @@
   enhanceCodeBlocks();
 
   /* ========================================================================
-     5. Bottom Starship CLI (Clean Per-Page Reset + Scrollable History Viewport)
+     5. Bottom Starship CLI (Collapsible & Resizable Drawer + Clean Per-Page Reset)
      ======================================================================== */
 
   function updateClock() {
@@ -451,8 +461,68 @@
   updateClock();
   setInterval(updateClock, 30000);
 
+  function resetCliCustomHeight() {
+    if (!paneCliDock) return;
+    paneCliDock.classList.remove('has-custom-height');
+    paneCliDock.style.removeProperty('--cli-history-height');
+  }
+
+  function syncCliDrawerUI() {
+    if (cliOutputCount <= 0) {
+      cliState = 'empty';
+    }
+    const isExpanded = cliState === 'expanded' && cliOutputCount > 0;
+    const isCollapsed = cliState === 'collapsed' && cliOutputCount > 0;
+
+    if (paneCliDock) {
+      paneCliDock.dataset.cliState = cliState;
+    }
+    if (cliDrawer) {
+      cliDrawer.setAttribute('aria-hidden', String(!isExpanded));
+      if ('inert' in cliDrawer) {
+        cliDrawer.inert = !isExpanded;
+      }
+    }
+    if (cliDockControls) {
+      cliDockControls.hidden = !isExpanded;
+    }
+    if (cliReopenBadge) {
+      cliReopenBadge.hidden = !isCollapsed;
+      cliReopenBadge.setAttribute('aria-expanded', String(isExpanded));
+    }
+    if (cliReopenLabel) {
+      cliReopenLabel.textContent = `${cliOutputCount} 条输出`;
+    }
+  }
+
+  function expandCliOutput(scrollToBottom = true) {
+    if (cliOutputCount <= 0) return;
+    cliState = 'expanded';
+    syncCliDrawerUI();
+    if (scrollToBottom && cliHistory) {
+      cliHistory.scrollTop = cliHistory.scrollHeight;
+      requestAnimationFrame(() => {
+        if (cliHistory) cliHistory.scrollTop = cliHistory.scrollHeight;
+      });
+    }
+  }
+
+  function collapseCliOutput(keepFocus = false) {
+    if (cliState !== 'expanded') return false;
+    cliState = 'collapsed';
+    syncCliDrawerUI();
+    if (keepFocus) {
+      focusCli();
+    }
+    return true;
+  }
+
   function resetCli() {
     if (cliHistory) cliHistory.innerHTML = '';
+    cliOutputCount = 0;
+    cliState = 'empty';
+    resetCliCustomHeight();
+    syncCliDrawerUI();
     if (cliInput) cliInput.value = '';
     if (cliSuggest) cliSuggest.innerHTML = '';
     if (spDur) spDur.textContent = '';
@@ -473,6 +543,144 @@
     resetCli();
     requestAnimationFrame(ensureInitialFocus);
   });
+
+  if (cliCollapseBtn) {
+    cliCollapseBtn.addEventListener('click', () => collapseCliOutput(true));
+  }
+  if (cliClearBtn) {
+    cliClearBtn.addEventListener('click', () => resetCli());
+  }
+  if (cliReopenBadge) {
+    cliReopenBadge.addEventListener('click', () => {
+      expandCliOutput(true);
+      focusCli();
+    });
+  }
+
+  // Ghostty-style horizontal drag handle above expanded CLI output
+  if (cliResizeHandle && paneCliDock && cliHistory) {
+    let resizing = false;
+    let startY = 0;
+    let startHeight = 160;
+
+    function beginResize(clientY) {
+      if (cliState !== 'expanded') return;
+      resizing = true;
+      startY = clientY;
+      startHeight = Math.round(cliHistory.getBoundingClientRect().height) || 120;
+      cliResizeHandle.classList.add('is-dragging');
+      paneCliDock.classList.add('is-resizing');
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'row-resize';
+    }
+
+    function updateResize(clientY) {
+      if (!resizing) return;
+      const dy = startY - clientY;
+      const maxH = Math.max(
+        180,
+        Math.round((paneMain ? paneMain.clientHeight : window.innerHeight) * 0.65)
+      );
+      const nextH = Math.max(72, Math.min(maxH, Math.round(startHeight + dy)));
+      paneCliDock.classList.add('has-custom-height');
+      paneCliDock.style.setProperty('--cli-history-height', nextH + 'px');
+    }
+
+    function endResize() {
+      if (!resizing) return;
+      resizing = false;
+      cliResizeHandle.classList.remove('is-dragging');
+      paneCliDock.classList.remove('is-resizing');
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+    }
+
+    cliResizeHandle.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      beginResize(e.clientY);
+      e.preventDefault();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!resizing) return;
+      updateResize(e.clientY);
+    });
+
+    window.addEventListener('mouseup', () => {
+      endResize();
+    });
+
+    cliResizeHandle.addEventListener(
+      'touchstart',
+      (e) => {
+        if (!e.touches || !e.touches.length) return;
+        beginResize(e.touches[0].clientY);
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+
+    window.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!resizing || !e.touches || !e.touches.length) return;
+        updateResize(e.touches[0].clientY);
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+
+    window.addEventListener('touchend', () => endResize());
+    window.addEventListener('touchcancel', () => endResize());
+
+    cliResizeHandle.addEventListener('dblclick', () => {
+      resetCliCustomHeight();
+    });
+  }
+
+  // Click in reading area auto-collapses expanded CLI output without disrupting text selection or links
+  if (paneScroll) {
+    let scrollDownMeta = null;
+
+    paneScroll.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) {
+        scrollDownMeta = null;
+        return;
+      }
+      scrollDownMeta = {
+        x: e.clientX,
+        y: e.clientY,
+        hadSelection: hasTextSelection(),
+      };
+    });
+
+    paneScroll.addEventListener('click', (e) => {
+      const meta = scrollDownMeta;
+      scrollDownMeta = null;
+
+      if (cliState !== 'expanded') return;
+      if (e.defaultPrevented || e.button !== 0) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (e.detail > 1) return;
+      if (hasTextSelection()) return;
+
+      if (meta) {
+        const dx = Math.abs(e.clientX - meta.x);
+        const dy = Math.abs(e.clientY - meta.y);
+        if (dx > 5 || dy > 5 || meta.hadSelection) return;
+      }
+
+      const interactive =
+        e.target && e.target.closest
+          ? e.target.closest(
+              'a, button, input, textarea, select, summary, label, [role="button"], [role="link"]'
+            )
+          : null;
+      if (interactive) return;
+
+      collapseCliOutput(false);
+    });
+  }
 
   function loadSearchIndex() {
     if (searchIndexData) return Promise.resolve(searchIndexData);
@@ -519,8 +727,9 @@
       <div class="cli-out-body">${bodyHtml}</div>
     `;
     cliHistory.appendChild(item);
-    // Keep scroll inside fixed-height scrollable history viewport
-    cliHistory.scrollTop = cliHistory.scrollHeight;
+    cliOutputCount = cliHistory.children.length;
+    // Automatically expand drawer on new output and keep scrolled to latest entry
+    expandCliOutput(true);
     if (spChar) spChar.classList.toggle('is-err', Boolean(isErr));
     if (spDur) spDur.textContent = `in ${elapsedMs}ms`;
   }
@@ -570,7 +779,7 @@
         <div class="cli-muted">• <span class="cli-cmd-name">y</span> / <span class="cli-cmd-name">yazi</span> — 裂变 / 收起 Yazi 目录与结构大纲分屏</div>
         <div class="cli-muted">• <span class="cli-cmd-name">swap</span> — 左右互换分屏位置（左目录右正文 ↔ 左正文右目录）</div>
         <div class="cli-muted">• <span class="cli-cmd-name">theme [mocha|latte]</span> — 切换 Catppuccin Mocha / Latte 调色板</div>
-        <div class="cli-muted">• <span class="cli-cmd-name">clear</span> — 清空当前输出（快捷键 Ctrl+L，Tab 自动补全）</div>
+        <div class="cli-muted">• <span class="cli-cmd-name">clear</span> — 清空输出（Ctrl+L 清空 · Esc 收起抽屉 · 顶部手柄可拖拽调高 · Tab 补全）</div>
         `,
         false,
         dur()
@@ -876,6 +1085,15 @@
           histIdx = cmdHistory.length;
           cliInput.value = '';
         }
+      } else if (e.key === 'Escape') {
+        if (cliState === 'expanded') {
+          e.preventDefault();
+          if (cliSuggest) cliSuggest.innerHTML = '';
+          collapseCliOutput(true);
+        } else if (cliSuggest && cliSuggest.innerHTML) {
+          e.preventDefault();
+          cliSuggest.innerHTML = '';
+        }
       } else if (e.ctrlKey && e.key.toLowerCase() === 'l') {
         e.preventDefault();
         resetCli();
@@ -892,9 +1110,17 @@
   document.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.keyCode === 229) return;
 
-    if (e.key === 'Escape' && window.innerWidth < 1024 && root.dataset.split === 'open') {
-      setSplit(false, false);
-      return;
+    if (e.key === 'Escape') {
+      if (window.innerWidth < 1024 && root.dataset.split === 'open') {
+        setSplit(false, false);
+        return;
+      }
+      if (cliState === 'expanded') {
+        e.preventDefault();
+        if (cliSuggest) cliSuggest.innerHTML = '';
+        collapseCliOutput(true);
+        return;
+      }
     }
 
     const active = document.activeElement;

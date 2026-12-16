@@ -340,6 +340,67 @@ html[data-split="open"] .pane-main-inner {
   border-top-color: var(--ctp-surface1);
 }
 
+.pane-cli-dock[data-cli-state="expanded"] {
+  border-top-color: transparent;
+}
+
+/* Ghostty-style horizontal resize handle above expanded CLI output */
+.cli-resize-handle {
+  display: none;
+  position: absolute;
+  top: -5px;
+  left: 0;
+  right: 0;
+  height: 10px;
+  cursor: row-resize;
+  z-index: 12;
+  user-select: none;
+  touch-action: none;
+}
+
+.pane-cli-dock[data-cli-state="expanded"] .cli-resize-handle {
+  display: block;
+}
+
+.cli-resize-handle::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 1px;
+  background: var(--ctp-divider);
+  transition: background-color 0.15s ease, height 0.15s ease, top 0.15s ease;
+}
+
+.cli-resize-handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  width: 38px;
+  height: 3px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--ctp-divider);
+  opacity: 0.85;
+  transition: background-color 0.15s ease, width 0.15s ease, opacity 0.15s ease;
+}
+
+.cli-resize-handle:hover::before,
+.cli-resize-handle.is-dragging::before {
+  background: var(--ctp-lavender);
+  height: 2px;
+  top: 3.5px;
+}
+
+.cli-resize-handle:hover::after,
+.cli-resize-handle.is-dragging::after {
+  background: var(--ctp-lavender);
+  width: 56px;
+  opacity: 1;
+}
+
 /* Ghostty unfocused-split-opacity = 0.85 simulation on desktop split */
 @media (min-width: 1024px) {
   html[data-split="open"] .ghostty-pane::after {
@@ -1454,43 +1515,80 @@ html[data-palette="latte"] .post-content tr:nth-child(even) td {
 }
 
 /* ==========================================================================
-   Bottom Docked Starship Catppuccin-Powerline CLI (Fixed Scrollable Output Viewport)
+   Bottom Docked Starship Catppuccin-Powerline CLI (Ultra-Slim + Collapsible Drawer)
    ========================================================================== */
 
 .starship-zone {
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  padding: 10px 36px 12px;
+  padding: 5px 36px 6px;
 }
 
 html[data-split="open"] .starship-zone {
   max-width: 920px;
-  padding: 10px 32px 12px;
+  padding: 5px 32px 6px;
 }
 
-/* Scrollable fixed-max-height history viewport: never expands outer layout */
+.pane-cli-dock[data-cli-state="expanded"] .starship-zone {
+  padding-top: 7px;
+}
+
+/* Smooth collapsible output drawer */
+.cli-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-bottom: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.16s ease,
+    margin-bottom 0.2s ease;
+}
+
+.pane-cli-dock[data-cli-state="expanded"] .cli-drawer {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-bottom: 6px;
+  pointer-events: auto;
+}
+
+.pane-cli-dock.is-resizing .cli-drawer {
+  transition: none;
+}
+
+.cli-drawer-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Restrained scrollable history viewport: leaves most of the viewport for reading */
 .cli-history {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-height: min(220px, 32dvh);
+  gap: 7px;
+  max-height: min(160px, 22dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--ctp-surface2) transparent;
 }
 
+.pane-cli-dock.has-custom-height .cli-history {
+  height: min(var(--cli-history-height, 160px), 65dvh);
+  max-height: min(var(--cli-history-height, 160px), 65dvh);
+}
+
 .cli-history:not(:empty) {
   background: var(--ctp-mantle);
   border: 1px solid var(--ctp-surface0);
-  border-radius: 8px;
-  padding: 10px 14px;
-  margin-bottom: 10px;
+  border-radius: 7px;
+  padding: 8px 12px;
 }
 
 .cli-entry {
-  padding-bottom: 8px;
+  padding-bottom: 6px;
   border-bottom: 1px dashed var(--ctp-surface0);
 }
 
@@ -1502,10 +1600,11 @@ html[data-split="open"] .starship-zone {
 .cli-echo-line {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-weight: 700;
-  margin-bottom: 4px;
-  font-size: 13px;
+  margin-bottom: 3px;
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
 .cli-echo-sym {
@@ -1525,9 +1624,9 @@ html[data-split="open"] .starship-zone {
 }
 
 .cli-out-body {
-  padding-left: 18px;
-  font-size: 13px;
-  line-height: 1.62;
+  padding-left: 16px;
+  font-size: 12.5px;
+  line-height: 1.54;
 }
 
 .cli-muted {
@@ -1548,13 +1647,13 @@ html[data-split="open"] .starship-zone {
 }
 
 .cli-result-item {
-  margin: 6px 0;
+  margin: 4px 0;
 }
 
 .cli-result-snippet {
-  font-size: 12px;
+  font-size: 11.8px;
   color: var(--ctp-subtext0);
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .hl {
@@ -1565,50 +1664,59 @@ html[data-split="open"] .starship-zone {
   font-weight: 700;
 }
 
+/* Starship Prompt Row: Rainbow Bar (left) + Collapse/Clear/Reopen Controls (right) */
+.sp-bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+
 /* Starship Rainbow Powerline Bar (red -> peach -> yellow -> green -> lavender) */
 .sp-bar {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: stretch;
-  min-height: 24px;
-  line-height: 24px;
-  font-size: 12px;
+  min-height: 20px;
+  line-height: 20px;
+  font-size: 11.5px;
   font-weight: 700;
   user-select: none;
-  margin-bottom: 6px;
   max-width: 100%;
 }
 
 .sp-seg {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 0 9px 0 8px;
+  gap: 4px;
+  padding: 0 8px 0 7px;
   color: var(--ctp-pill-fg);
   position: relative;
   white-space: nowrap;
 }
 
 .sp-seg svg {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   flex-shrink: 0;
   fill: currentColor;
 }
 
 .sp-cap-l {
-  width: 11px;
-  height: 24px;
-  border-radius: 12px 0 0 12px;
+  width: 9px;
+  height: 20px;
+  border-radius: 10px 0 0 10px;
   background: var(--ctp-red);
   display: inline-block;
   flex-shrink: 0;
 }
 
 .sp-cap-r {
-  width: 11px;
-  height: 24px;
-  border-radius: 0 12px 12px 0;
+  width: 9px;
+  height: 20px;
+  border-radius: 0 10px 10px 0;
   background: var(--ctp-lavender);
   display: inline-block;
   flex-shrink: 0;
@@ -1623,9 +1731,9 @@ html[data-split="open"] .starship-zone {
 .sp-arrow {
   width: 0;
   height: 0;
-  border-top: 12px solid transparent;
-  border-bottom: 12px solid transparent;
-  border-left-width: 9px;
+  border-top: 10px solid transparent;
+  border-bottom: 10px solid transparent;
+  border-left-width: 8px;
   border-left-style: solid;
   display: inline-block;
   flex-shrink: 0;
@@ -1637,24 +1745,99 @@ html[data-split="open"] .starship-zone {
 .arr-green-lav { background: var(--ctp-lavender); border-left-color: var(--ctp-green); }
 
 .sp-dur {
-  margin-left: 8px;
-  font-size: 11.5px;
+  margin-left: 7px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--ctp-overlay1);
   align-self: center;
+}
+
+.cli-dock-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.cli-dock-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cli-dock-controls[hidden],
+.cli-reopen-badge[hidden] {
+  display: none;
+}
+
+.cli-ctl-btn,
+.cli-reopen-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--ctp-surface0);
+  border: 1px solid var(--ctp-surface1);
+  color: var(--ctp-subtext0);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.cli-ctl-btn:hover {
+  border-color: var(--ctp-lavender);
+  color: var(--ctp-text);
+}
+
+.cli-ctl-clear:hover {
+  border-color: var(--ctp-red);
+  color: var(--ctp-red);
+}
+
+.cli-ctl-key {
+  color: var(--ctp-peach);
+  font-weight: 700;
+}
+
+.cli-reopen-badge {
+  background: rgba(180, 190, 254, 0.1);
+  border-color: var(--ctp-surface1);
+  color: var(--ctp-subtext1);
+}
+
+.cli-reopen-badge:hover {
+  border-color: var(--ctp-lavender);
+  color: var(--ctp-lavender);
+  background: rgba(180, 190, 254, 0.16);
+}
+
+.cli-reopen-arrow {
+  color: var(--ctp-lavender);
+  font-size: 9px;
+  line-height: 1;
 }
 
 /* Line 2: ❯ + Ghostty Blinking Block Cursor + Input */
 .sp-input-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   cursor: text;
-  padding: 2px 0;
+  padding: 0;
+  min-height: 22px;
+  line-height: 1.45;
 }
 
 .sp-char {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
   color: var(--ctp-green);
   line-height: 1;
@@ -1672,8 +1855,8 @@ html[data-split="open"] .starship-zone {
 }
 
 .ghostty-block-cursor {
-  width: 8px;
-  height: 16px;
+  width: 7.5px;
+  height: 14px;
   background: var(--ctp-rosewater);
   display: inline-block;
   flex-shrink: 0;
@@ -1750,7 +1933,11 @@ html[data-split="open"] .starship-zone {
   }
 
   .starship-zone {
-    padding: 8px 18px calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: 5px 18px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pane-cli-dock[data-cli-state="expanded"] .starship-zone {
+    padding-top: 7px;
   }
 
   .titlebar-badge,
@@ -1832,36 +2019,56 @@ html[data-split="open"] .starship-zone {
   }
 
   .starship-zone {
-    padding: 7px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 14px calc(5px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pane-cli-dock[data-cli-state="expanded"] .starship-zone {
+    padding-top: 6px;
   }
 
   .cli-history {
-    max-height: min(160px, 28dvh);
+    max-height: min(130px, 22dvh);
+  }
+
+  .sp-bar-row {
+    gap: 6px;
+    margin-bottom: 2px;
   }
 
   .sp-bar {
-    min-height: 20px;
-    line-height: 20px;
-    font-size: 11px;
-    margin-bottom: 4px;
+    min-height: 18px;
+    line-height: 18px;
+    font-size: 10.5px;
     flex-wrap: nowrap;
     overflow: hidden;
   }
 
   .sp-cap-l,
   .sp-cap-r {
-    width: 9px;
-    height: 20px;
+    width: 8px;
+    height: 18px;
   }
 
   .sp-arrow {
-    border-top-width: 10px;
-    border-bottom-width: 10px;
+    border-top-width: 9px;
+    border-bottom-width: 9px;
     border-left-width: 7px;
   }
 
   .sp-seg {
-    padding: 0 7px 0 6px;
+    padding: 0 6px 0 5px;
+  }
+
+  .cli-ctl-key,
+  .cli-ctl-sep {
+    display: none;
+  }
+
+  .cli-ctl-btn,
+  .cli-reopen-badge {
+    height: 18px;
+    padding: 0 6px;
+    font-size: 10.5px;
   }
 
   .sp-peach {
