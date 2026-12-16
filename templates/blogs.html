@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block page_type %}blogs{% endblock page_type %}
+{% block title %}blogs — {{ config.title }}{% endblock title %}
+{% block description %}{{ section.description | default(value=config.description) }}{% endblock description %}
+{% block dir_title %}~/blogs{% endblock dir_title %}
+{% block starship_dir %}~/blogs{% endblock starship_dir %}
+{% block yazi_path %}~/blogs{% endblock yazi_path %}
+{% block parent_url %}{{ get_url(path='/') }}{% endblock parent_url %}
+{% block nav_blogs %}is-active{% endblock nav_blogs %}
+
+{% block content %}
+<p class="sec-cmd"><span class="sym">❯</span><span>ls -lh</span><span class="arg">blogs/</span></p>
+<div class="sec-out">
+  <p class="dir-info">total {{ section.pages | length }} posts</p>
+
+  <div class="blog-list">
+    {% for post in section.pages %}
+    <article class="blog-entry">
+      <div class="entry-meta">
+        <span>{{ post.date | date(format="%Y-%m-%d") }}</span>
+        <span>·</span>
+        <span>{{ post.reading_time }} min read</span>
+        <span>·</span>
+        <span>{{ post.word_count }} words</span>
+        {% if post.taxonomies.tags %}
+        <span>·</span>
+        <span class="entry-tags">
+          {% for tag in post.taxonomies.tags %}
+          <a class="tag-pill" href="{{ get_taxonomy_url(kind='tags', name=tag) }}">#{{ tag }}</a>
+          {% endfor %}
+        </span>
+        {% endif %}
+      </div>
+      <h2 class="entry-title">
+        <a href="{{ post.permalink }}">{{ post.title }}</a>
+      </h2>
+      {% if post.description %}
+      <p class="entry-desc">{{ post.description }}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</div>
+{% endblock content %}

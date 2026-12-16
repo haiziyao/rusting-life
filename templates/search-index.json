@@ -1,0 +1,29 @@
+{% set blogs = get_section(path="blogs/_index.md") -%}
+{% set all_tags = get_taxonomy(kind="tags") -%}
+{
+  "posts": [
+    {% for post in blogs.pages -%}
+    {
+      "slug": {{ post.slug | json_encode() | safe }},
+      "url": {{ post.permalink | json_encode() | safe }},
+      "title": {{ post.title | json_encode() | safe }},
+      "date": {{ post.date | default(value="") | date(format="%Y-%m-%d") | json_encode() | safe }},
+      "readingTime": {{ post.reading_time }},
+      "wordCount": {{ post.word_count }},
+      "description": {{ post.description | default(value="") | json_encode() | safe }},
+      "tags": {{ post.taxonomies.tags | default(value=[]) | json_encode() | safe }},
+      "content": {{ post.content | striptags | trim | json_encode() | safe }}
+    }{% if not loop.last %},{% endif %}
+    {% endfor -%}
+  ],
+  "tags": [
+    {% for t in all_tags.items -%}
+    {
+      "name": {{ t.name | json_encode() | safe }},
+      "slug": {{ t.slug | json_encode() | safe }},
+      "url": {{ t.permalink | json_encode() | safe }},
+      "count": {{ t.pages | length }}
+    }{% if not loop.last %},{% endif %}
+    {% endfor -%}
+  ]
+}

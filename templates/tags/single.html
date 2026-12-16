@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block page_type %}tag{% endblock page_type %}
+{% block title %}#{{ term.name }} — {{ config.title }}{% endblock title %}
+{% block dir_title %}~/tags/{{ term.slug }}{% endblock dir_title %}
+{% block starship_dir %}~/tags/{{ term.slug }}{% endblock starship_dir %}
+{% block yazi_path %}~/tags/{{ term.slug }}{% endblock yazi_path %}
+{% block parent_url %}{{ get_url(path='tags/', trailing_slash=true) }}{% endblock parent_url %}
+{% block nav_tags %}is-active{% endblock nav_tags %}
+
+{% block content %}
+<p class="sec-cmd"><span class="sym">❯</span><span>grep -l</span><span class="arg">"#{{ term.name }}" blogs/</span></p>
+<div class="sec-out">
+  <p class="dir-info">matched {{ term.pages | length }} post(s) tagged <strong class="tag-pill">#{{ term.name }}</strong></p>
+
+  <div class="blog-list">
+    {% for post in term.pages %}
+    <article class="blog-entry">
+      <div class="entry-meta">
+        <span>{{ post.date | date(format="%Y-%m-%d") }}</span>
+        <span>·</span>
+        <span>{{ post.reading_time }} min read</span>
+        {% if post.taxonomies.tags %}
+        <span>·</span>
+        <span class="entry-tags">
+          {% for t in post.taxonomies.tags %}
+          <a class="tag-pill" href="{{ get_taxonomy_url(kind='tags', name=t) }}">#{{ t }}</a>
+          {% endfor %}
+        </span>
+        {% endif %}
+      </div>
+      <h2 class="entry-title">
+        <a href="{{ post.permalink }}">{{ post.title }}</a>
+      </h2>
+      {% if post.description %}
+      <p class="entry-desc">{{ post.description }}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="post-back">
+    <a class="action-link" href="{{ get_url(path='tags/', trailing_slash=true) }}">← All tags</a>
+    <a class="action-link" href="{{ get_url(path='blogs/', trailing_slash=true) }}">← All blogs</a>
+  </div>
+</div>
+{% endblock content %}

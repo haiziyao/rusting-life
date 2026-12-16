@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html
+  lang="{{ config.default_language | default(value='zh-CN') }}"
+  data-palette="mocha"
+  data-split="closed"
+  data-side="right"
+  data-page-type="{% block page_type %}home{% endblock page_type %}"
+  data-home-url="{{ get_url(path='/') }}"
+  data-blogs-url="{{ get_url(path='blogs/', trailing_slash=true) }}"
+  data-tags-url="{{ get_url(path='tags/', trailing_slash=true) }}"
+  data-parent-url="{% block parent_url %}{{ get_url(path='/') }}{% endblock parent_url %}"
+  data-search-index-url="{{ get_url(path='search-index.json') }}"
+>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ config.title }}{% endblock title %}</title>
+  <meta name="description" content="{% block description %}{{ config.description }}{% endblock description %}" />
+  <link rel="alternate" type="application/rss+xml" title="{{ config.title }} RSS" href="{{ get_url(path='rss.xml') }}" />
+  <link rel="alternate" type="application/atom+xml" title="{{ config.title }} Atom" href="{{ get_url(path='atom.xml') }}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ get_url(path='style.css') }}" />
+  <link rel="stylesheet" href="{{ get_url(path='giallo-dark.css') }}" id="syntax-mocha" />
+  <link rel="stylesheet" href="{{ get_url(path='giallo-light.css') }}" id="syntax-latte" disabled />
+  <script>
+    (function () {
+      var root = document.documentElement;
+      try {
+        var palette = localStorage.getItem('rusting-life:palette');
+        if (palette === 'latte' || palette === 'mocha') {
+          root.dataset.palette = palette;
+          var darkCss = document.getElementById('syntax-mocha');
+          var lightCss = document.getElementById('syntax-latte');
+          if (darkCss && lightCss) {
+            darkCss.disabled = (palette === 'latte');
+            lightCss.disabled = (palette !== 'latte');
+          }
+        }
+        var side = localStorage.getItem('rusting-life:split-side');
+        if (side === 'left' || side === 'right') {
+          root.dataset.side = side;
+        }
+        var width = localStorage.getItem('rusting-life:split-width');
+        if (width) {
+          var n = parseInt(width, 10);
+          if (n >= 220 && n <= 480) {
+            root.style.setProperty('--yazi-width', n + 'px');
+          }
+        }
+        var isDesktop = window.innerWidth >= 1024;
+        var splitPref = localStorage.getItem('rusting-life:split-open');
+        if (isDesktop) {
+          if (splitPref === 'open') {
+            root.dataset.split = 'open';
+          } else if (splitPref === 'closed') {
+            root.dataset.split = 'closed';
+          } else if (root.dataset.pageType === 'post') {
+            root.dataset.split = 'open';
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+{% set blogs_section = get_section(path="blogs/_index.md") %}
+{% set all_tags = get_taxonomy(kind="tags") %}
+{% set current_dir = "~" %}
+
+<div class="desktop-stage">
+  <div class="ghostty-win" id="ghostty-win" data-focus="main">
+    <!-- Ghostty macOS Transparent Titlebar -->
+    <header class="ghostty-titlebar">
+      <div class="titlebar-left">
+        <div class="traffic-lights" aria-hidden="true">
+          <span class="tl tl-r"></span>
+          <span class="tl tl-y"></span>
+          <span class="tl tl-g"></span>
+        </div>
+        <span class="titlebar-badge" title="Ghostty + Starship + Yazi">ghostty</span>
+      </div>
+
+      <div class="win-title" id="win-title">{{ config.extra.author }} — {% block dir_title %}~{% endblock dir_title %} — ghostty</div>
+
+      <div class="titlebar-actions">
+        <button
+          class="tb-btn tb-split-btn"
+          id="split-toggle-btn"
+          type="button"
+          title="裂变 / 收起 Yazi 分屏（快捷键 y 或 CLI: y）"
+          aria-pressed="false"
+        >
+          <span class="tb-key">y</span><span class="tb-label">:split</span>
+        </button>
+        <button
+          class="tb-btn tb-swap-btn"
+          id="swap-side-btn"
+          type="button"
+          title="左右互换分屏位置（CLI: swap）"
+          aria-label="左右互换分屏位置"
+        >⇄</button>
+        <button
+          class="tb-btn tb-palette-btn"
+          id="palette-btn"
+          type="button"
+          title="切换 Catppuccin Mocha / Latte（CLI: theme）"
+        >mocha</button>
+      </div>
+    </header>
+
+    <!-- Ghostty Split Workspace: Main Content Pane + Divider + Yazi Pane -->
+    <div class="ghostty-workspace" id="ghostty-workspace">
+      <!-- Primary Reading + CLI Pane -->
+      <div class="ghostty-pane pane-main" id="pane-main" tabindex="-1">
+        <div class="pane-main-inner">
+          <a class="ascii-link" href="{{ get_url(path='/') }}" aria-label="{{ config.title }} home">
+            <pre class="ascii-art" aria-hidden="true">                _   _                   _ _  __
+ _ __ _   _ ___| |_(_)_ __   __ _      | (_)/ _| ___
+| '__| | | / __| __| | '_ \ / _` |_____| | | |_ / _ \
+| |  | |_| \__ \ |_| | | | | (_| |_____| | |  _|  __/
+|_|   \__,_|___/\__|_|_| |_|\__, |     |_|_|_|  \___|
+                            |___/</pre>
+          </a>
+
+          {% set nav_active = "" %}
+          <nav class="term-nav" aria-label="主导航">
+            <a class="nav-link {% block nav_home %}{% endblock nav_home %}" href="{{ get_url(path='/') }}">[home]</a>
+            <a class="nav-link {% block nav_blogs %}{% endblock nav_blogs %}" href="{{ get_url(path='blogs/', trailing_slash=true) }}">[blogs]</a>
+            <a class="nav-link {% block nav_tags %}{% endblock nav_tags %}" href="{{ get_url(path='tags/', trailing_slash=true) }}">[tags]</a>
+            <span class="nav-meta">
+              <span class="nav-hint"><code>y</code> 分屏</span>
+              <span class="nav-sep">·</span>
+              <span class="nav-hint"><code>/</code> 命令行</span>
+            </span>
+          </nav>
+
+          <main class="page-root" id="page-root">
+            {% block content %}{% endblock content %}
+          </main>
+
+          <!-- Bottom Starship Catppuccin-Powerline CLI (Fixed Scrollable History + Clean Reset Per Page) -->
+          <section class="starship-zone" id="starship-zone" aria-label="交互命令行">
+            <div class="cli-history" id="cli-history" role="log" aria-live="polite"></div>
+
+            <div class="sp-bar" aria-label="Starship prompt">
+              <span class="sp-cap-l"></span>
+              <span class="sp-seg sp-red">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.08-.52 2.72-1.3z"/></svg>
+                <span>{{ config.extra.author }}</span>
+              </span>
+              <span class="sp-arrow arr-red-peach"></span>
+              <span class="sp-seg sp-peach" id="sp-dir">{% block starship_dir %}~{% endblock starship_dir %}</span>
+              <span class="sp-arrow arr-peach-yellow"></span>
+              <span class="sp-seg sp-yellow">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25z"/></svg>
+                <span>main</span>
+              </span>
+              <span class="sp-arrow arr-yellow-green"></span>
+              <span class="sp-seg sp-green">
+                <span>🦀 {{ config.extra.rust_version }}</span>
+              </span>
+              <span class="sp-arrow arr-green-lav"></span>
+              <span class="sp-seg sp-lavender">
+                <span id="sp-time">--:--</span>
+              </span>
+              <span class="sp-cap-r"></span>
+              <span class="sp-dur" id="sp-dur"></span>
+            </div>
+
+            <div class="sp-input-row" id="sp-input-row">
+              <span class="sp-char" id="sp-char">❯</span>
+              <span class="ghostty-block-cursor" aria-hidden="true"></span>
+              <input
+                class="sp-input"
+                id="cli-input"
+                type="text"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                aria-label="终端命令输入框"
+                placeholder="grep rust · ls · cd blogs · y · swap · theme · help（按 / 聚焦，Tab 补全）"
+              />
+            </div>
+            <div class="cli-suggest" id="cli-suggest" aria-live="polite"></div>
+          </section>
+
+          <footer class="ghostty-foot">
+            <span>
+              <a href="{{ get_url(path='rss.xml') }}">rss.xml</a>
+              ·
+              <a href="{{ get_url(path='atom.xml') }}">atom.xml</a>
+              ·
+              <a href="{{ config.extra.repo_url }}" target="_blank" rel="noreferrer">source</a>
+            </span>
+            <span>ghostty · starship · yazi · zola</span>
+          </footer>
+        </div>
+      </div>
+
+      <!-- Ghostty Split Divider (#585b70, draggable to resize) -->
+      <div
+        class="ghostty-divider"
+        id="ghostty-divider"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="拖动调整分屏宽度，双击恢复默认"
+        title="拖动调整宽度 · 双击重置"
+      ></div>
+
+      <!-- Mobile Drawer Backdrop -->
+      <div class="yazi-backdrop" id="yazi-backdrop" aria-hidden="true"></div>
+
+      <!-- Yazi Split Pane: Outline TOC (on post) + File Tree -->
+      <aside class="ghostty-pane pane-yazi" id="pane-yazi" aria-label="Yazi 目录与大纲分屏" tabindex="-1">
+        <div class="yazi-header">
+          <div class="yazi-title">
+            <span class="yazi-icon">🦆</span>
+            <span class="yazi-name">yazi</span>
+            <span class="yazi-path">{% block yazi_path %}~/blogs{% endblock yazi_path %}</span>
+          </div>
+          <div class="yazi-controls">
+            <button
+              class="yazi-ctl-btn"
+              id="yazi-swap-btn"
+              type="button"
+              title="左右互换分屏（swap）"
+              aria-label="左右互换分屏"
+            >⇄</button>
+            <button
+              class="yazi-ctl-btn"
+              id="yazi-close-btn"
+              type="button"
+              title="关闭分屏（y）"
+              aria-label="关闭分屏"
+            >×</button>
+          </div>
+        </div>
+
+        <div class="yazi-body">
+          {% block yazi_outline %}{% endblock yazi_outline %}
+
+          <section class="yazi-section yazi-files">
+            <div class="yazi-sec-head">
+              <span class="yazi-sec-label">FILES</span>
+              <span class="yazi-sec-meta">{{ blogs_section.pages | length }} posts</span>
+            </div>
+
+            <div class="yazi-tree">
+              <a
+                class="yazi-row {% if current_path is defined and current_path == "/" %}is-active{% endif %}"
+                href="{{ get_url(path='/') }}"
+              >
+                <span class="yazi-glyph glyph-home">~</span>
+                <span class="yazi-row-text">about.md</span>
+                <span class="yazi-row-meta">home</span>
+              </a>
+
+              <div class="yazi-folder is-open" data-folder="blogs">
+                <button class="yazi-folder-head" type="button" aria-expanded="true">
+                  <span class="yazi-caret">▾</span>
+                  <span class="yazi-glyph glyph-dir" aria-hidden="true"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.75 3.75A1.25 1.25 0 0 1 3 2.5h3.1l1.4 1.5H13a1.25 1.25 0 0 1 1.25 1.25v7A1.25 1.25 0 0 1 13 13.5H3a1.25 1.25 0 0 1-1.25-1.25v-8.5z"/></svg></span>
+                  <span class="yazi-folder-name">blogs/</span>
+                  <span class="yazi-row-meta">{{ blogs_section.pages | length }}</span>
+                </button>
+                <div class="yazi-folder-list">
+                  {% for p in blogs_section.pages %}
+                    {% set is_cur = page is defined and page.permalink == p.permalink %}
+                    <a
+                      class="yazi-row yazi-post-row {% if is_cur %}is-active{% endif %}"
+                      href="{{ p.permalink }}"
+                      title="{{ p.title }}"
+                    >
+                      <span class="yazi-glyph glyph-md" aria-hidden="true"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.25h5.25L12.75 5.75v8a1 1 0 0 1-1 1h-7.75a1 1 0 0 1-1-1v-10.5a1 1 0 0 1 1-1z"/><path d="M9.25 2.25v3.5h3.5"/></svg></span>
+                      <span class="yazi-row-text">{{ p.title }}</span>
+                      {% if p.date %}
+                        <span class="yazi-row-meta">{{ p.date | date(format="%m-%d") }}</span>
+                      {% endif %}
+                    </a>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <div class="yazi-folder is-open" data-folder="tags">
+                <button class="yazi-folder-head" type="button" aria-expanded="true">
+                  <span class="yazi-caret">▾</span>
+                  <span class="yazi-glyph glyph-tag">#</span>
+                  <span class="yazi-folder-name">tags/</span>
+                  <span class="yazi-row-meta">{{ all_tags.items | length }}</span>
+                </button>
+                <div class="yazi-folder-list yazi-tag-grid">
+                  {% for t in all_tags.items %}
+                    <a
+                      class="yazi-tag-chip {% if term is defined and term.slug == t.slug %}is-active{% endif %}"
+                      href="{{ t.permalink }}"
+                    >#{{ t.name }}<span>{{ t.pages | length }}</span></a>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="yazi-status">
+          <span class="yazi-mode">NORMAL</span>
+          <span class="yazi-keys"><code>y</code> split · <code>⇄</code> swap · <code>/</code> cli</span>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<script src="{{ get_url(path='js/terminal.js') }}" defer></script>
+</body>
+</html>

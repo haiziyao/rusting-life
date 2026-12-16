@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block page_type %}home{% endblock page_type %}
+{% block title %}{{ config.title }} — {{ config.extra.author }}{% endblock title %}
+{% block dir_title %}~{% endblock dir_title %}
+{% block starship_dir %}~{% endblock starship_dir %}
+{% block yazi_path %}~/{% endblock yazi_path %}
+{% block nav_home %}is-active{% endblock nav_home %}
+
+{% block content %}
+{% set blogs = get_section(path="blogs/_index.md") %}
+
+<section class="home-section">
+  <p class="sec-cmd"><span class="sym">❯</span><span>cat</span><span class="arg">about.md</span></p>
+  <div class="sec-out about-copy">
+    <p>你好，我是 <b>{{ config.extra.author }}</b> —— 喜欢写 <b>Rust</b>、折腾终端工具链和开源项目的开发者。</p>
+    <p>这里记录 Rust 工程实践、网络架构、以及日常打磨 <b>Ghostty</b> / <b>Starship</b> / <b>Yazi</b> 的折腾笔记。</p>
+    <p>像普通博客一样点击标题即可阅读渲染后的 Markdown 正文；按 <code>y</code> 可裂变出 Yazi 分屏目录，滑到底部可直接敲 <code>grep</code> / <code>ls</code> / <code>cd</code> / <code>swap</code>。</p>
+  </div>
+</section>
+
+<section class="home-section">
+  <p class="sec-cmd"><span class="sym">❯</span><span>ls -la</span><span class="arg">blogs/</span></p>
+  <div class="sec-out">
+    <ul class="file-list">
+      {% for post in blogs.pages %}
+      <li class="file-item">
+        <span class="file-perm" aria-hidden="true">-rw-r--r--</span>
+        <span class="file-date">{{ post.date | date(format="%Y-%m-%d") }}</span>
+        <a class="post-link" href="{{ post.permalink }}">{{ post.title }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="view-all-row">
+      <a class="action-link" href="{{ get_url(path='blogs/', trailing_slash=true) }}">→ View all {{ blogs.pages | length }} posts</a>
+      <span class="nav-sep">·</span>
+      <a class="action-link" href="{{ get_url(path='tags/', trailing_slash=true) }}">→ Browse tags</a>
+    </p>
+  </div>
+</section>
+
+<section class="home-section">
+  <p class="sec-cmd"><span class="sym">❯</span><span>cat</span><span class="arg">socials.txt</span></p>
+  <div class="sec-out">
+    <ul class="socials-list">
+      <li class="social-item">
+        <span class="social-icon">[GH]</span>
+        <a class="post-link" href="{{ config.extra.github_url }}" target="_blank" rel="noreferrer">github.com/{{ config.extra.github_user }}</a>
+      </li>
+      <li class="social-item">
+        <span class="social-icon">[REPO]</span>
+        <a class="post-link" href="{{ config.extra.repo_url }}" target="_blank" rel="noreferrer">{{ config.extra.github_user }}/{{ config.extra.site_handle }}</a>
+      </li>
+      <li class="social-item">
+        <span class="social-icon">[RSS]</span>
+        <a class="post-link" href="{{ get_url(path='rss.xml') }}">rss.xml</a>
+        <span class="nav-sep">/</span>
+        <a class="post-link" href="{{ get_url(path='atom.xml') }}">atom.xml</a>
+      </li>
+    </ul>
+  </div>
+</section>
+{% endblock content %}

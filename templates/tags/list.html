@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block page_type %}tags{% endblock page_type %}
+{% block title %}tags — {{ config.title }}{% endblock title %}
+{% block dir_title %}~/tags{% endblock dir_title %}
+{% block starship_dir %}~/tags{% endblock starship_dir %}
+{% block yazi_path %}~/tags{% endblock yazi_path %}
+{% block parent_url %}{{ get_url(path='/') }}{% endblock parent_url %}
+{% block nav_tags %}is-active{% endblock nav_tags %}
+
+{% block content %}
+<p class="sec-cmd"><span class="sym">❯</span><span>ls -la</span><span class="arg">tags/</span></p>
+<div class="sec-out">
+  <p class="dir-info">total {{ terms | length }} tags</p>
+  <div class="tags-cloud">
+    {% for term in terms %}
+    <a class="tag-card" href="{{ term.permalink }}">
+      <span class="tag-card-name">#{{ term.name }}</span>
+      <span class="tag-card-count">{{ term.pages | length }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock content %}
